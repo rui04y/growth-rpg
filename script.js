@@ -5966,11 +5966,13 @@ function drawGacha10(){
     autoSave();
 }
 
+
 // =========================
-// 🎵 BGMシステム
+// 🎵 BGM・効果音システム
 // =========================
 
 const audioSettingsKey = "growthRPGAudioSettings";
+
 const defaultAudioSettings = {
     seEnabled: true,
     seVolume: 0.18,
@@ -5983,6 +5985,7 @@ function readAudioSettings(){
         const saved = JSON.parse(localStorage.getItem(audioSettingsKey) || "{}");
         const seVolume = Number(saved.seVolume ?? defaultAudioSettings.seVolume);
         const bgmVolume = Number(saved.bgmVolume ?? defaultAudioSettings.bgmVolume);
+
         return {
             seEnabled: saved.seEnabled !== false,
             seVolume: Number.isFinite(seVolume) ? Math.min(1, Math.max(0, seVolume)) : defaultAudioSettings.seVolume,
@@ -5996,6 +5999,7 @@ function readAudioSettings(){
 
 let audioSettings = readAudioSettings();
 let seHandledCurrentClick = false;
+
 const seLastPlayedAt = new Map();
 const seAudioVoices = new Map();
 const seActiveVoiceSet = new Set();
@@ -6021,10 +6025,121 @@ const soundEffectCatalog = {
     enhance: "enhance"
 };
 
+// =========================
+// 🎧 Web Audio API
+// =========================
+
+let audioContext = null;
+
+const audioGainNodes = new WeakMap();
+
+function getAudioContext(){
+
+    if(audioContext){
+        return audioContext;
+    }
+
+    const AudioContextClass =
+        window.AudioContext || window.webkitAudioContext;
+
+    if(!AudioContextClass){
+        console.warn("Web Audio APIに対応していません。");
+        return null;
+    }
+
+    try{
+        audioContext = new AudioContextClass();
+        return audioContext;
+    }
+    catch(error){
+        console.warn("AudioContextを作成できませんでした。", error);
+        return null;
+    }
+}
+
+function connectAudioElement(audio){
+
+    const context = getAudioContext();
+
+    if(!context || !audio){
+        return null;
+    }
+
+    let gain = audioGainNodes.get(audio);
+
+    if(gain){
+        return gain;
+    }
+
+    try{
+        const source = context.createMediaElementSource(audio);
+        gain = context.createGain();
+
+        source.connect(gain);
+        gain.connect(context.destination);
+
+        audioGainNodes.set(audio, gain);
+
+        // 音量はGainNode側で管理する
+        audio.volume = 1;
+
+        return gain;
+    }
+    catch(error){
+        console.warn("音声接続に失敗しました。", error);
+        return null;
+    }
+}
+
+function setAudioVolume(audio, volume){
+
+    if(!audio) return;
+
+    const gain = audioGainNodes.get(audio);
+
+    if(gain && audioContext){
+        gain.gain.setTargetAtTime(
+            volume,
+            audioContext.currentTime,
+            0.01
+        );
+    }else{
+        // Web Audio APIが使えない場合の代替処理
+        audio.volume = volume;
+    }
+}
+
+function unlockAudio(){
+
+    const context = getAudioContext();
+
+    if(context && context.state !== "running"){
+        context.resume().catch(error => {
+            console.warn("音声を開始できませんでした。", error);
+        });
+    }
+}
+
+// =========================
+// 🎵 BGM
+// =========================
+
+const townBGM = new Audio("audio/bgm/town.mp3");
+const battleBGM = new Audio("audio/bgm/battle.mp3");
+const bossBGM = new Audio("audio/bgm/boss06.mp3");
+
+for(const audio of [townBGM, battleBGM, bossBGM]){
+    audio.loop = true;
+    audio.preload = "auto";
+}
+
 function saveAudioSettings(){
 
     try{
-        localStorage.setItem(audioSettingsKey, JSON.stringify(audioSettings));
+        localStorage.setItem(
+            audioSettingsKey,
+            JSON.stringify(audioSettings)
+        );
     }
     catch(error){
         console.warn("音声設定を保存できませんでした。", error);
@@ -6035,19 +6150,25 @@ function applyAudioSettings(){
 
     for(const audio of [townBGM, battleBGM, bossBGM]){
         if(audio){
-            audio.volume = audioSettings.bgmVolume;
+            setAudioVolume(audio, audioSettings.bgmVolume);
         }
     }
 
-    for(const audio of seActiveVoiceSet){
-        audio.volume = audioSettings.seVolume;
-        if(!audioSettings.seEnabled){
+    for(const voices of seAudioVoices.values()){
+        for(const audio of voices){
+            setAudioVolume(audio, audioSettings.seVolume);
+        }
+    }
+
+    if(!audioSettings.seEnabled){
+        for(const audio of seActiveVoiceSet){
             audio.pause();
             audio.currentTime = 0;
             audio.onended = null;
             audio.onerror = null;
-            seActiveVoiceSet.delete(audio);
         }
+
+        seActiveVoiceSet.clear();
     }
 
     const enabled = document.getElementById("seEnabled");
@@ -6059,8 +6180,16 @@ function applyAudioSettings(){
     if(enabled) enabled.checked = audioSettings.seEnabled;
     if(seVolume) seVolume.value = audioSettings.seVolume;
     if(bgmVolume) bgmVolume.value = audioSettings.bgmVolume;
-    if(seValue) seValue.textContent = `${Math.round(audioSettings.seVolume * 100)}%`;
-    if(bgmValue) bgmValue.textContent = `${Math.round(audioSettings.bgmVolume * 100)}%`;
+
+    if(seValue){
+        seValue.textContent =
+            `${Math.round(audioSettings.seVolume * 100)}%`;
+    }
+
+    if(bgmValue){
+        bgmValue.textContent =
+            `${Math.round(audioSettings.bgmVolume * 100)}%`;
+    }
 }
 
 function bindAudioSettings(){
@@ -6074,6 +6203,7 @@ function bindAudioSettings(){
     }
 
     enabled.dataset.bound = "true";
+
     enabled.addEventListener("change", () => {
         audioSettings.seEnabled = enabled.checked;
         saveAudioSettings();
@@ -6099,10 +6229,12 @@ function openAudioSettings(){
 
     const menu = document.getElementById("menuScreen");
     const settings = document.getElementById("audioSettingsScreen");
+
     if(!menu || !settings) return;
 
     menu.style.display = "none";
     settings.style.display = "block";
+
     bindAudioSettings();
 }
 
@@ -6110,98 +6242,37 @@ function closeAudioSettings(){
 
     const menu = document.getElementById("menuScreen");
     const settings = document.getElementById("audioSettingsScreen");
+
     if(!menu || !settings) return;
 
     settings.style.display = "none";
     menu.style.display = "block";
 }
 
-function playSE(soundName){
+// =========================
+// 🎵 BGM再生
+// =========================
 
-    seHandledCurrentClick = true;
-    Promise.resolve().then(() => {
-        seHandledCurrentClick = false;
-    });
+function startBGMTrack(audio){
 
-    if(!audioSettings.seEnabled || audioSettings.seVolume <= 0){
-        return;
+    unlockAudio();
+
+    const gain = connectAudioElement(audio);
+
+    if(gain){
+        setAudioVolume(audio, audioSettings.bgmVolume);
+    }else{
+        audio.volume = audioSettings.bgmVolume;
     }
 
-    const soundFile = soundEffectCatalog[soundName];
-    if(!soundFile){
-        return;
+    if(!audio.paused){
+        return Promise.resolve();
     }
 
-    const nowMs = Date.now();
-    if(nowMs - (seLastPlayedAt.get(soundName) || 0) < 70){
-        return;
-    }
-    seLastPlayedAt.set(soundName, nowMs);
+    audio.currentTime = 0;
 
-    try{
-        let voices = seAudioVoices.get(soundName);
-        if(!voices){
-            voices = [];
-            seAudioVoices.set(soundName, voices);
-        }
-
-        let audio = voices.find(voice => voice.paused || voice.ended);
-        if(!audio && voices.length < 2){
-            audio = new Audio(`audio/se/${soundFile}.wav`);
-            audio.preload = "none";
-            voices.push(audio);
-        }
-        if(!audio || (seActiveVoiceSet.size >= 8 && !seActiveVoiceSet.has(audio))){
-            return;
-        }
-
-        audio.volume = audioSettings.seVolume;
-        audio.currentTime = 0;
-        audio.onended = () => seActiveVoiceSet.delete(audio);
-        audio.onerror = () => seActiveVoiceSet.delete(audio);
-        seActiveVoiceSet.add(audio);
-
-        const playback = audio.play();
-        if(playback && typeof playback.catch === "function"){
-            playback.catch(error => {
-                seActiveVoiceSet.delete(audio);
-                if(error.name !== "NotAllowedError"){
-                    console.warn(`効果音を再生できませんでした: ${soundFile}`, error);
-                }
-            });
-        }
-    }
-    catch(error){
-        console.warn("効果音を再生できませんでした。", error);
-    }
+    return audio.play();
 }
-
-document.addEventListener("click", event => {
-    const target = event.target instanceof Element ? event.target : null;
-    const button = target?.closest("button");
-    if(!button || button.disabled || seHandledCurrentClick) return;
-
-    const isTab = button.matches('[role="tab"], .shopCategories button, .shopTabs button, .questTabs button') ||
-        /showShopCategory|switchQuestTab|selectCraftType/.test(button.getAttribute("onclick") || "");
-    playSE(isTab ? "tab" : "ui_click");
-});
-
-const townBGM = new Audio("audio/bgm/town.mp3");
-
-const battleBGM = new Audio("audio/bgm/battle.mp3");
-
-const bossBGM = new Audio("audio/bgm/boss06.mp3");
-
-bossBGM.loop = true;
-bossBGM.volume = 0.4;
-
-battleBGM.loop = true;
-battleBGM.volume = 0.4;
-
-townBGM.loop = true;
-townBGM.volume = 0.4;
-
-applyAudioSettings();
 
 function playTownBGM(){
 
@@ -6211,12 +6282,7 @@ function playTownBGM(){
     bossBGM.pause();
     bossBGM.currentTime = 0;
 
-    townBGM.volume = audioSettings.bgmVolume;
-
-    if(townBGM.paused){
-        townBGM.play().catch(() => {});
-    }
-
+    return startBGMTrack(townBGM);
 }
 
 function playBattleBGM(){
@@ -6224,13 +6290,7 @@ function playBattleBGM(){
     townBGM.pause();
     townBGM.currentTime = 0;
 
-    battleBGM.volume = audioSettings.bgmVolume;
-
-    if(battleBGM.paused){
-        battleBGM.currentTime = 0;
-        battleBGM.play().catch(() => {});
-    }
-
+    return startBGMTrack(battleBGM);
 }
 
 function playBossBGM(){
@@ -6241,41 +6301,164 @@ function playBossBGM(){
     battleBGM.pause();
     battleBGM.currentTime = 0;
 
-    bossBGM.volume = audioSettings.bgmVolume;
-
-    if(bossBGM.paused){
-        bossBGM.currentTime = 0;
-        bossBGM.play().catch(() => {});
-    }
-
+    return startBGMTrack(bossBGM);
 }
 
 function stopTownBGM(){
 
     townBGM.pause();
     townBGM.currentTime = 0;
-
 }
-// 🎵 最初のユーザー操作でBGM開始
-document.addEventListener("pointerdown", function startBGMOnce(){
 
-    if(inBattle){
+// =========================
+// 🔊 効果音
+// =========================
 
-        if(enemy && enemy.boss){
-            playBossBGM();
-        }else{
-            playBattleBGM();
-        }
+function playSE(soundName){
 
-    }else{
+    seHandledCurrentClick = true;
 
-        playTownBGM();
+    Promise.resolve().then(() => {
+        seHandledCurrentClick = false;
+    });
 
+    if(!audioSettings.seEnabled || audioSettings.seVolume <= 0){
+        return;
     }
 
-    document.removeEventListener("pointerdown", startBGMOnce);
+    const soundFile = soundEffectCatalog[soundName];
 
+    if(!soundFile){
+        return;
+    }
+
+    const nowMs = Date.now();
+
+    if(nowMs - (seLastPlayedAt.get(soundName) || 0) < 70){
+        return;
+    }
+
+    seLastPlayedAt.set(soundName, nowMs);
+
+    try{
+        let voices = seAudioVoices.get(soundName);
+
+        if(!voices){
+            voices = [];
+            seAudioVoices.set(soundName, voices);
+        }
+
+        let audio = voices.find(voice => voice.paused || voice.ended);
+
+        if(!audio && voices.length < 2){
+            audio = new Audio(`audio/se/${soundFile}.wav`);
+            audio.preload = "none";
+            voices.push(audio);
+        }
+
+        if(!audio || (seActiveVoiceSet.size >= 8 && !seActiveVoiceSet.has(audio))){
+            return;
+        }
+
+        unlockAudio();
+
+        const gain = connectAudioElement(audio);
+
+        if(gain){
+            setAudioVolume(audio, audioSettings.seVolume);
+        }else{
+            audio.volume = audioSettings.seVolume;
+        }
+
+        audio.currentTime = 0;
+
+        audio.onended = () => seActiveVoiceSet.delete(audio);
+        audio.onerror = () => seActiveVoiceSet.delete(audio);
+
+        seActiveVoiceSet.add(audio);
+
+        const playback = audio.play();
+
+        if(playback && typeof playback.catch === "function"){
+            playback.catch(error => {
+                seActiveVoiceSet.delete(audio);
+
+                if(error.name !== "NotAllowedError"){
+                    console.warn(
+                        `効果音を再生できませんでした: ${soundFile}`,
+                        error
+                    );
+                }
+            });
+        }
+    }
+    catch(error){
+        console.warn("効果音を再生できませんでした。", error);
+    }
+}
+
+// =========================
+// 🖱️ ボタン効果音
+// =========================
+
+document.addEventListener("click", event => {
+
+    const target = event.target instanceof Element
+        ? event.target
+        : null;
+
+    const button = target?.closest("button");
+
+    if(!button || button.disabled || seHandledCurrentClick){
+        return;
+    }
+
+    const isTab =
+        button.matches('[role="tab"], .shopCategories button, .shopTabs button, .questTabs button') ||
+        /showShopCategory|switchQuestTab|selectCraftType/.test(
+            button.getAttribute("onclick") || ""
+        );
+
+    playSE(isTab ? "tab" : "ui_click");
 });
+
+// =========================
+// 🎵 最初のユーザー操作でBGM開始
+// =========================
+
+function startBGMOnce(){
+
+    let playback;
+
+    try{
+        unlockAudio();
+
+        if(inBattle){
+            if(enemy && enemy.boss){
+                playback = playBossBGM();
+            }else{
+                playback = playBattleBGM();
+            }
+        }else{
+            playback = playTownBGM();
+        }
+
+        Promise.resolve(playback).then(() => {
+            document.removeEventListener("pointerdown", startBGMOnce);
+        }).catch(error => {
+            console.warn("BGMを開始できませんでした。", error);
+        });
+    }
+    catch(error){
+        console.warn("BGMを開始できませんでした。", error);
+    }
+}
+
+document.addEventListener("pointerdown", startBGMOnce);
+
+// 初期設定を適用
+applyAudioSettings();
+
 
 // ==============================
 // 🏆 称号システム
