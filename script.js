@@ -6211,6 +6211,8 @@ function playTownBGM(){
     bossBGM.pause();
     bossBGM.currentTime = 0;
 
+    townBGM.volume = audioSettings.bgmVolume;
+
     if(townBGM.paused){
         townBGM.play().catch(() => {});
     }
@@ -6221,6 +6223,8 @@ function playBattleBGM(){
 
     townBGM.pause();
     townBGM.currentTime = 0;
+
+    battleBGM.volume = audioSettings.bgmVolume;
 
     if(battleBGM.paused){
         battleBGM.currentTime = 0;
@@ -6236,6 +6240,8 @@ function playBossBGM(){
 
     battleBGM.pause();
     battleBGM.currentTime = 0;
+
+    bossBGM.volume = audioSettings.bgmVolume;
 
     if(bossBGM.paused){
         bossBGM.currentTime = 0;
