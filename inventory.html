@@ -52,7 +52,7 @@
 
     <br>
 
-    <button onclick="location.href='index.html'">
+    <button class="homeReturnButton" onclick="location.href='index.html'">
         🏠 戻る
     </button>
 
@@ -81,6 +81,9 @@ function updateInventoryPage(){
         <br>
         🔵 マナポーション ×${player.items.manaPotion}
     `;
+
+    renderTimeReductionItems(itemList);
+    renderTimedBoostItems(itemList);
 
 
     // ====================

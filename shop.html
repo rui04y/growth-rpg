@@ -20,11 +20,20 @@
 
     <h1>🏪 ショップ</h1>
 
+    <p style="text-align:center; margin:-8px 0 16px; font-size:14px; color:#ccc;">
+        冒険に役立つアイテムを揃えよう！
+    </p>
+
     <div id="log"></div>
 
     <p>
         💰 所持金：
         <span id="shopGold">0</span> G
+    </p>
+
+    <p>
+        💎 所持魔石：
+        <span id="shopMagicStone">0</span>
     </p>
 
 
@@ -44,6 +53,10 @@
             🛡️ 防具
         </button>
 
+        <button onclick="showShopCategory('special')">
+            🎁 特別
+        </button>
+
     </div>
 
 
@@ -51,17 +64,61 @@
 
     <div id="shopList"></div>
 
+    <div class="shopFooter">
 
-    <br>
+        <button class="homeReturnButton" onclick="location.href='index.html'">
+            🏠 戻る
+        </button>
 
-    <button onclick="location.href='index.html'">
-        🏠 戻る
-    </button>
+        <button
+            id="openMaterialExchangeButton"
+            class="openMaterialExchangeButton"
+            type="button"
+            onclick="openMaterialExchange()"
+        >
+            🛠️ 素材交換
+        </button>
+
+    </div>
+
+    <div
+        id="materialExchangeModal"
+        class="materialExchangeModal"
+        style="display:none;"
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="materialExchangeTitle"
+    >
+        <div class="materialExchangePanel">
+
+            <h2 id="materialExchangeTitle">🛠️ 素材交換</h2>
+
+            <p class="materialExchangeStone">
+                💎 所持魔石：<span id="exchangeMagicStone">0</span>
+            </p>
+
+            <p class="materialExchangeRule">
+                通常素材10個ごとに交換できます。
+            </p>
+
+            <div id="materialExchangeList"></div>
+
+            <button
+                class="closeMaterialExchangeButton"
+                type="button"
+                onclick="closeMaterialExchange()"
+            >
+                閉じる
+            </button>
+
+        </div>
+    </div>
 
 </div>
 
 
 <script src="script.js"></script>
+<script src="test-payment-adapter.js"></script>
 <script src="skill.js"></script>
 <script src="smithy.js"></script>
 

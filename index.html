@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="ja">
 <head>
@@ -10,235 +11,296 @@
 
 <div class="game">
 
-    <h1>⚔️ Growth RPG ⚔️</h1>
+    <!-- メイン画面 -->
+    <div id="mainScreen">
 
-    <div class="status">
+        <h1>⚔️ Growth RPG ⚔️</h1>
 
-        <h2 id="playerName">勇者</h2>
+        <div class="status">
 
-        <p>Lv <span id="level">1</span></p>
+            <h2 id="playerName">勇者</h2>
 
-        <p>HP <span id="hp">100</span> / <span id="maxHp">100</span></p>
+            <p>Lv <span id="level">1</span></p>
 
-<div class="bar">
-    <div id="hpBar" class="hpBar"></div>
-</div>
+            <p>HP <span id="hp">100</span> / <span id="maxHp">100</span></p>
 
-<p>EXP <span id="exp">0</span> / <span id="nextExp">100</span></p>
+            <div class="bar">
+                <div id="hpBar" class="hpBar"></div>
+            </div>
 
-<div class="bar">
-    <div id="expBar" class="expBar"></div>
-</div>
+            <p>EXP <span id="exp">0</span> / <span id="nextExp">100</span></p>
 
-        <p>攻撃 <span id="atk">10</span></p>
+            <div class="bar">
+                <div id="expBar" class="expBar"></div>
+            </div>
 
-        <p>防御 <span id="def">5</span></p>
+            <p>攻撃 <span id="atk">10</span></p>
+            <p>防御 <span id="def">5</span></p>
+            <p>所持金 <span id="gold">100</span> G</p>
+            <p>魔石：<span id="magicStone">0</span></p>
+            <p>武器 <span id="weapon">なし</span></p>
+            <p>防具 <span id="armor">なし</span></p>
 
-        <p>所持金 <span id="gold">100</span> G</p>
+        </div>
+
+        <div class="buttons">
+
+            <button onclick="openTrainingMenu()">🏋️ 訓練</button>
+
+            <button onclick="location.href='dungeon.html'">
+                🗺️ ダンジョン
+            </button>
+
+            <span class="questButtonWrapper">
+                <button id="questMenuButton" onclick="openQuestScreen()">📋 クエスト</button>
+                <span id="questNotificationBadge" class="questNotificationBadge" aria-hidden="true" hidden>!</span>
+            </span>
+
+            <button onclick="openMenu()">📊 メニュー</button>
+
+        </div>
+
+        <!-- 訓練画面 -->
+        <div id="trainingMenu" class="screen" style="display:none;">
+
+            <h2>🏋️ 訓練</h2>
+
+            <button onclick="train('atk')">⚔️ 攻撃訓練</button>
+            <button onclick="train('def')">🛡️ 防御訓練</button>
+            <button onclick="train('hp')">❤️ 体力訓練</button>
+            <button onclick="train('mp')">✨ 魔力訓練</button>
+
+            <button onclick="closeTrainingMenu()">戻る</button>
+
+        </div>
+
+        <!-- ログ -->
+        <div class="log">
+
+            <h3>ログ</h3>
+
+            <p id="log">ゲーム開始！</p>
+
+        </div>
+
+        <!-- 戦闘画面 -->
+        <div id="battle" class="battle" style="display:none;">
+
+            <h2 id="enemyName">スライム</h2>
+
+            <p>
+                HP
+                <span id="enemyHp">20</span> /
+                <span id="enemyMaxHp">20</span>
+            </p>
+
+            <p>MP <span id="mp">20</span> / <span id="maxMp">20</span></p>
+
+            <div class="bar">
+                <div id="mpBar" class="mpBar"></div>
+            </div>
+
+            <div class="bar">
+                <div id="enemyHpBar" class="hpBar"></div>
+            </div>
+
+            <button onclick="attack()">⚔️ 攻撃</button>
+            <button onclick="defend()">🛡️ 防御</button>
+            <button onclick="openSkillMenu()">✨ スキル</button>
+
+            <div id="skillMenu" style="display:none;">
+
+                <h3>✨ スキル選択</h3>
+
+                <div id="skillList"></div>
+
+                <button onclick="closeSkillMenu()">戻る</button>
+
+            </div>
+
+            <button onclick="useItem()">🎒 アイテム</button>
+            <button onclick="runAway()">🏃 逃げる</button>
+
+        </div>
+
+    </div>
+    <!-- メイン画面ここまで -->
+
+    <div id="questScreen" class="screen" style="display:none;">
+
+        <h2>📋 クエスト</h2>
+
+        <div class="questTabs" role="tablist" aria-label="クエスト画面">
+            <button id="questTabButton" type="button" role="tab" aria-selected="true" onclick="switchQuestTab('quest')">
+                クエスト
+            </button>
+            <button id="achievementTabButton" type="button" role="tab" aria-selected="false" onclick="switchQuestTab('achievement')">
+                実績
+            </button>
+        </div>
+
+        <div id="questTabPanel" role="tabpanel">
+            <p id="questTabMessage">クエスト機能は準備中です。</p>
+        </div>
+
+        <button id="questScreenReturnButton" class="homeReturnButton" type="button" onclick="closeQuestScreen()">ホームに戻る</button>
+
+    </div>
+
+
+    <!-- メニュー画面 -->
+    <div id="menuScreen" class="screen" style="display:none;">
+
+        <h2>📊 メニュー</h2>
+
+        <div class="menuButtons">
+
+            <button onclick="location.href='status.html'">📈 ステータス</button>
+            <button onclick="location.href='inventory.html'">🎒 インベントリ</button>
+            <button onclick="location.href='equipment.html'">⚔️ 装備</button>
+            <button onclick="location.href='smithy.html'">🔨 鍛冶屋</button>
+            <button onclick="location.href='title.html'">🏆 称号</button>
+            <button onclick="location.href='gacha.html'">🎰 ガチャ</button>
+            <button onclick="location.href='shop.html'">🏪 ショップ</button>
+            <button onclick="openAudioSettings()">🔊 音声設定</button>
+            <button onclick="openEncyclopedia()">📖 図鑑</button>
+
+        </div>
+
+        <button onclick="closeMenu()">戻る</button>
+
+    </div>
+
+    <div id="encyclopediaHomeScreen" class="screen encyclopediaPanel" style="display:none;" aria-label="図鑑">
+
+        <h2>📖 図鑑</h2>
+
+        <div class="encyclopediaDestinations">
+            <button id="unlockAllEncyclopediaButton" type="button" onclick="unlockAllEncyclopedia()">🔓 図鑑を全開放</button>
+            <button type="button" onclick="openMonsterBook()">👾 モンスター</button>
+            <button type="button" onclick="openMaterialBook()">🧱 素材</button>
+        </div>
+
+        <button class="homeReturnButton" type="button" onclick="closeEncyclopedia()">メニューに戻る</button>
+
+    </div>
+
+    <div id="monsterBookScreen" class="screen encyclopediaPanel" style="display:none;" aria-label="モンスター図鑑">
+
+        <div class="monsterBookHeader">
+            <h2>👾 モンスター</h2>
+            <span id="monsterBookSummary">登録 0 / 29</span>
+        </div>
+
+        <div id="monsterBookList" class="monsterBookGrid" role="tabpanel"></div>
+
+        <button class="homeReturnButton" type="button" onclick="closeMonsterBook()">図鑑に戻る</button>
+
+    </div>
+
+    <div id="materialBookScreen" class="screen encyclopediaPanel" style="display:none;" aria-label="素材図鑑">
+
+        <div class="monsterBookHeader">
+            <h2>🧱 素材</h2>
+            <span id="materialBookSummary">登録 0 / 46</span>
+        </div>
+
+        <div class="materialBookTabs" role="tablist" aria-label="素材分類">
+            <button class="materialBookTab" type="button" data-category="normal" aria-selected="true" onclick="renderMaterialBook('normal')">ノーマル</button>
+            <button class="materialBookTab" type="button" data-category="rare" aria-selected="false" onclick="renderMaterialBook('rare')">レア</button>
+            <button class="materialBookTab" type="button" data-category="unconfirmed" aria-selected="false" onclick="renderMaterialBook('unconfirmed')">未確認</button>
+        </div>
+
+        <div id="materialBookList" class="materialBookGrid" role="tabpanel"></div>
+
+        <button class="homeReturnButton" type="button" onclick="closeMaterialBook()">図鑑に戻る</button>
+
+    </div>
+
+    <div id="audioSettingsScreen" class="screen" style="display:none;">
+
+        <h2>🔊 音声設定</h2>
+
+        <label class="audioSettingsToggle" for="seEnabled">
+            <span>効果音</span>
+            <input id="seEnabled" type="checkbox" checked>
+        </label>
+
+        <label class="audioSettingsRange" for="seVolume">
+            <span>効果音音量 <output id="seVolumeValue">18%</output></span>
+            <input id="seVolume" type="range" min="0" max="1" step="0.01" value="0.18">
+        </label>
+
+        <label class="audioSettingsRange" for="bgmVolume">
+            <span>BGM音量 <output id="bgmVolumeValue">40%</output></span>
+            <input id="bgmVolume" type="range" min="0" max="1" step="0.01" value="0.4">
+        </label>
+
+        <button type="button" onclick="playSE('purchase_success')">試聴</button>
+        <button type="button" onclick="closeAudioSettings()">戻る</button>
+
+    </div>
+
+
+    <!-- 称号画面 -->
+    <div id="titleScreen" class="screen" style="display:none;">
+
+        <h2>🏆 称号</h2>
 
         <p>
-         魔石：<span id="magicStone">0</span>
+            現在の称号：
+            <span id="equippedTitle">なし</span>
         </p>
 
-        <p>武器 <span id="weapon">なし</span></p>
-        
-        <p>防具 <span id="armor">なし</span></p>
+        <div id="titleList"></div>
 
-    </div>
-
-    <div class="buttons">
-
-        <button onclick="openTrainingMenu()">🏋️ 訓練</button>
-
-        <button onclick="location.href='dungeon.html'">
-        🗺️ ダンジョン
-        </button>
-
-        <button onclick="heal()">❤️ 回復</button>
-
-        <button onclick="openMenu()">📊 メニュー</button>
-
-    
-      
+        <button onclick="closeTitleMenu()">戻る</button>
 
     </div>
 
 
-    <div id="trainingMenu" class="screen" style="display:none;">
+    <!-- ショップ画面 -->
+    <div id="shopScreen" class="screen" style="display:none;">
 
-    <h2>🏋️ 訓練</h2>
+        <h2>🏪 ショップ</h2>
 
-    <button onclick="train('atk')">
-        ⚔️ 攻撃訓練
-    </button>
+        <p>💰 所持金：<span id="shopGold">0</span> G</p>
 
-    <button onclick="train('def')">
-        🛡️ 防御訓練
-    </button>
+        <div class="shopTabs">
 
-    <button onclick="train('hp')">
-        ❤️ 体力訓練
-    </button>
+            <button onclick="showShopCategory('item')">
+                🧪 アイテム
+            </button>
 
-    <button onclick="train('mp')">
-        ✨ 魔力訓練
-    </button>
+            <button onclick="showShopCategory('weapon')">
+                ⚔️ 武器
+            </button>
 
-    <button onclick="closeTrainingMenu()">
-        戻る
-    </button>
+            <button onclick="showShopCategory('armor')">
+                🛡️ 防具
+            </button>
 
-    </div>
+        </div>
 
-    
-    <div class="log">
+        <div id="shopList"></div>
 
-        <h3>ログ</h3>
-
-        <p id="log">ゲーム開始！</p>
+        <button onclick="closeShop()">戻る</button>
 
     </div>
-<div id="battle" class="battle" style="display:none;">
-    <h2 id="enemyName">スライム</h2>
-
-    <p>
-        HP
-        <span id="enemyHp">20</span> /
-        <span id="enemyMaxHp">20</span>
-    </p>
-<p>MP <span id="mp">20</span> / <span id="maxMp">20</span></p>
-
-<div class="bar">
-    <div id="mpBar" class="mpBar"></div>
-</div>
-    <div class="bar">
-        <div id="enemyHpBar" class="hpBar"></div>
-    </div>
-
-    <button onclick="attack()">⚔️ 攻撃</button>
-    <button onclick="defend()">🛡️ 防御</button>
-    <button onclick="openSkillMenu()">✨ スキル</button>
-<div id="skillMenu" style="display:none;">
-
-    <h3>✨ スキル選択</h3>
-
-    <div id="skillList"></div>
-
-    <button onclick="closeSkillMenu()">
-        戻る
-    </button>
 
 </div>
-
-
-
-    <button onclick="useItem()">🎒 アイテム</button>
-    <button onclick="runAway()">🏃 逃げる</button>
-</div>
-
-
-<div id="menuScreen" class="screen" style="display:none;">
-
-    <h2>📊 メニュー</h2>
-
-    <div class="menuButtons">
-
-        <button onclick="location.href='status.html'">📈 ステータス</button>
-
-        <button onclick="location.href='inventory.html'">🎒 インベントリ</button>
-
-        <button onclick="location.href='equipment.html'">⚔️ 装備</button>
-
-        <button onclick="location.href='smithy.html'">🔨 鍛冶屋</button>
-
-        <button onclick="location.href='title.html'">🏆 称号</button>
-
-        <button onclick="location.href='gacha.html'">🎰 ガチャ</button>
-
-        <button onclick="location.href='shop.html'">🏪 ショップ</button>
-
-        <button onclick="saveGame()">💾 セーブ</button>
-
-        <button onclick="loadGame()">📂 ロード</button>
-
-    </div>
-
-    <button onclick="closeMenu()">戻る</button>
-
-</div>
-
-<div id="titleScreen" class="screen" style="display:none;">
-
-    <h2>🏆 称号</h2>
-
-    <p>
-        現在の称号：
-        <span id="equippedTitle">なし</span>
-    </p>
-
-    <div id="titleList"></div>
-
-    <button onclick="closeTitleMenu()">戻る</button>
-
-</div>
-
-
-
-
-<div id="shopScreen" class="screen" style="display:none;">
-
-    <h2>🏪 ショップ</h2>
-
-    <p>💰 所持金：<span id="shopGold">0</span> G</p>
-
-    <div class="shopTabs">
-
-        <button onclick="showShopCategory('item')">
-            🧪 アイテム
-        </button>
-
-        <button onclick="showShopCategory('weapon')">
-            ⚔️ 武器
-        </button>
-
-        <button onclick="showShopCategory('armor')">
-            🛡️ 防具
-        </button>
-
-    </div>
-
-    <div id="shopList"></div>
-
-    <button onclick="closeShop()">戻る</button>
-
-</div>
-
-
-
-
-
+<!-- gameここまで -->
 
 
 <script src="script.js"></script>
+<script src="enemy-sprites.js"></script>
 <script src="skill.js"></script>
 <script src="smithy.js"></script>
 
 <script>
-loadGame();
-playTownBGM();
+    loadGame();
+    playTownBGM();
 </script>
 
-<button onclick="testGold()">テスト：1000000G</button>
-<button onclick="testForestBoss()">🧪 森の王テスト</button>
-<button onclick="resetTestData()">⚠️ テスト用データリセット</button>
-
-
 </body>
-
 </html>
-
-
-
-
-
-

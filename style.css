@@ -1,3 +1,4 @@
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+JP:wght@400;500&display=swap');
 body{
     margin:0;
     background:#1b1b1b;
@@ -28,6 +29,67 @@ h1{
 
 .buttons{
     text-align:center;
+}
+
+.audioSettingsScreen,
+#audioSettingsScreen {
+    margin-top: 20px;
+    padding: 18px;
+    background: #333;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+#audioSettingsScreen h2 {
+    margin-top: 0;
+    color: #d7edc4;
+}
+
+.audioSettingsToggle,
+.audioSettingsRange {
+    display: block;
+    margin: 14px 0;
+    padding: 12px;
+    background: #262626;
+    border: 1px solid #555;
+    border-radius: 6px;
+}
+
+.audioSettingsToggle {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+
+.audioSettingsToggle input {
+    width: 22px;
+    height: 22px;
+    margin: 0;
+    accent-color: #78b95d;
+}
+
+.audioSettingsRange span {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    margin-bottom: 8px;
+}
+
+.audioSettingsRange output {
+    color: #c8efb5;
+    font-variant-numeric: tabular-nums;
+}
+
+.audioSettingsRange input {
+    display: block;
+    width: 100%;
+    min-height: 24px;
+    margin: 0;
+    accent-color: #78b95d;
+}
+
+#audioSettingsScreen button {
+    width: 140px;
 }
 
 button{
@@ -78,6 +140,54 @@ button:hover{
     border-radius:10px;
     border:2px solid #aa4444;
 }
+
+#enemyName.enemyHeading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    min-width: 0;
+    min-height: 48px;
+    margin: 8px 0 14px;
+    text-align: center;
+    overflow-wrap: anywhere;
+}
+
+.enemySprite {
+    display: block;
+    flex: 0 0 auto;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.enemySprite[width="48"] {
+    width: 48px;
+    height: 48px;
+}
+
+.enemyNameLabel {
+    min-width: 0;
+}
+
+@media (max-width: 650px) {
+    #enemyName.enemyHeading {
+        gap: 6px;
+        font-size: 1.25em;
+    }
+
+    .enemySprite {
+        width: 36px;
+        height: 36px;
+    }
+
+    .enemySprite[width="48"] {
+        width: 44px;
+        height: 44px;
+    }
+}
+
 .mpBar{
     width:100%;
     height:100%;
@@ -163,6 +273,7 @@ button:hover{
 
 .menuButtons button{
     box-sizing: border-box;
+    width: 140px;
 }
 
 
@@ -184,6 +295,234 @@ button:hover{
     margin-top:0;
 }
 
+.questTabs {
+    display: flex;
+    justify-content: center;
+    gap: 10px;
+    margin: 16px 0;
+}
+
+.questTabs button[aria-selected="true"] {
+    outline: 2px solid gold;
+    outline-offset: 2px;
+}
+
+.buttons .questButtonWrapper {
+    position: relative;
+    display: block;
+    width: 120px;
+    height: 45px;
+    margin: 4px;
+}
+
+.buttons .questButtonWrapper button {
+    width: 100%;
+    height: 100%;
+    margin: 0;
+}
+
+.questNotificationBadge {
+    position: absolute;
+    top: -6px;
+    right: -4px;
+    z-index: 2;
+    display: flex;
+    width: 20px;
+    height: 20px;
+    align-items: center;
+    justify-content: center;
+    border: 2px solid #fff;
+    border-radius: 50%;
+    background: #e53935;
+    color: #fff;
+    font-size: 13px !important;
+    font-weight: 900;
+    line-height: 1;
+    pointer-events: none;
+}
+
+.questNotificationBadge[hidden] {
+    display: none !important;
+}
+
+@media (max-width: 480px) {
+    .buttons .questButtonWrapper {
+        width: 100%;
+        height: 44px;
+        margin: 0;
+    }
+}
+
+#questTabPanel {
+    min-height: 120px;
+    margin-bottom: 16px;
+    padding: 12px;
+    background: #333;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+.dailyQuestList {
+    display: grid;
+    gap: 10px;
+}
+
+.achievementActions {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin: 8px 0 16px;
+}
+
+.achievementActions button {
+    width: auto;
+    min-width: 150px;
+    min-height: 42px;
+    margin: 0;
+    padding: 8px 12px;
+}
+
+#questScreen.achievementView {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    width: 100%;
+    height: min(720px, calc(100vh - 120px));
+    height: min(720px, calc(100dvh - 120px));
+    min-height: 0;
+    overflow: hidden;
+    box-sizing: border-box;
+}
+
+#questScreen.achievementView h2,
+#questScreen.achievementView .questTabs,
+#questScreen.achievementView #questScreenReturnButton {
+    flex: 0 0 auto;
+}
+
+#questScreen.achievementView h2 {
+    margin: 0 0 4px;
+}
+
+#questScreen.achievementView .questTabs {
+    margin: 4px 0 8px;
+}
+
+#questScreen.achievementView #questTabPanel {
+    display: flex;
+    flex: 1 1 auto;
+    flex-direction: column;
+    min-height: 0;
+    margin-bottom: 0;
+    overflow: hidden;
+}
+
+#questScreen.achievementView #questTabPanel > h3,
+#questScreen.achievementView .achievementActions {
+    flex: 0 0 auto;
+}
+
+#questScreen.achievementView #questTabPanel > h3 {
+    margin: 0 0 8px;
+}
+
+#questScreen.achievementView .achievementActions {
+    margin: 0 0 10px;
+}
+
+#questScreen.achievementView .achievementList {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding-right: 4px;
+    scrollbar-color: #687889 transparent;
+    scrollbar-width: thin;
+}
+
+#questScreen.achievementView .achievementList::-webkit-scrollbar {
+    width: 6px;
+}
+
+#questScreen.achievementView .achievementList::-webkit-scrollbar-thumb {
+    border-radius: 6px;
+    background: #687889;
+}
+
+#questScreen.achievementView #questScreenReturnButton {
+    align-self: center;
+}
+
+@media (max-width: 480px) {
+    #questScreen.achievementView {
+        height: min(720px, calc(100vh - 48px));
+        height: min(720px, calc(100dvh - 48px));
+        gap: 6px;
+    }
+}
+
+.dailyQuestItem,
+.dailyQuestCompletion {
+    padding: 12px;
+    background: #2d2d2d;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+.dailyQuestHeading {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 12px;
+}
+
+.dailyQuestProgress {
+    height: 10px;
+    margin: 8px 0;
+    overflow: hidden;
+    background: #171717;
+    border: 1px solid #555;
+    border-radius: 6px;
+}
+
+.dailyQuestProgressFill {
+    height: 100%;
+    background: #65b86b;
+    transition: width 0.2s ease;
+}
+
+.dailyQuestNotification {
+    min-height: 1.4em;
+    color: #ffd700;
+}
+
+.dailyQuestClaimed {
+    color: #b9f2ff;
+    font-weight: bold;
+}
+
+.dailyQuestItem button,
+.dailyQuestCompletion button {
+    width: auto;
+    min-width: 150px;
+    min-height: 40px;
+    padding: 8px 12px;
+}
+
+.dailyQuestCompletion {
+    display: grid;
+    gap: 6px;
+    margin-top: 12px;
+}
+
+@media (max-width: 480px) {
+    .dailyQuestHeading {
+        align-items: flex-start;
+        flex-wrap: wrap;
+    }
+}
+
 
 /* 所持金 */
 
@@ -196,7 +535,8 @@ button:hover{
 
 /* カテゴリーボタン */
 
-.shopTabs{
+.shopTabs,
+.shopCategories{
     display:flex;
     justify-content:center;
     gap:10px;
@@ -204,7 +544,8 @@ button:hover{
     flex-wrap:wrap;
 }
 
-.shopTabs button{
+.shopTabs button,
+.shopCategories button{
     width:140px;
     height:42px;
     margin:0;
@@ -212,7 +553,8 @@ button:hover{
     border:1px solid #777;
 }
 
-.shopTabs button:hover{
+.shopTabs button:hover,
+.shopCategories button:hover{
     background:#555;
 }
 
@@ -286,6 +628,82 @@ button:hover{
     border:1px solid #777;
 }
 
+.timeReductionInventoryItem {
+    margin: 10px 0;
+    padding: 12px;
+    background: #333;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+.timeReductionInventoryItem p {
+    margin: 6px 0;
+    color: #ccc;
+}
+
+.timeReductionTarget {
+    display: block;
+    width: 100%;
+    min-height: 40px;
+    margin: 6px 0 10px;
+    padding: 8px;
+    box-sizing: border-box;
+    border: 1px solid #777;
+    background: #202020;
+    color: #fff;
+}
+
+.timeReductionInventoryItem button {
+    width: 160px;
+    min-height: 40px;
+    margin: 0;
+}
+
+.timedBoostInventoryItem {
+    margin: 10px 0;
+    padding: 12px;
+    background: #333;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+.timedBoostInventoryItem p {
+    margin: 6px 0;
+    color: #ccc;
+}
+
+.timedBoostInventoryItem button {
+    width: 160px;
+    min-height: 40px;
+    margin: 0;
+}
+
+.activeBoostStatus {
+    position: fixed;
+    z-index: 1000;
+    right: 12px;
+    bottom: 12px;
+    max-width: calc(100vw - 24px);
+    padding: 8px 12px;
+    border: 1px solid #8da78d;
+    border-radius: 8px;
+    background: rgba(32, 45, 34, .96);
+    color: #fff;
+    font-size: 13px;
+    line-height: 1.5;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, .45);
+    pointer-events: none;
+}
+
+.activeBoostStatus[hidden] {
+    display: none;
+}
+
+.activeBoostStatus span {
+    color: #c8efb5;
+    white-space: nowrap;
+}
+
 
 /* 購入ボタン */
 
@@ -317,7 +735,8 @@ button:hover{
         grid-template-columns:1fr;
     }
 
-    .shopTabs button{
+    .shopTabs button,
+    .shopCategories button{
         width:120px;
     }
 
@@ -876,3 +1295,1187 @@ button:hover{
 
 }
 
+/* スマホ画面への対応 */
+* {
+    box-sizing: border-box;
+}
+
+html {
+    width: 100%;
+    overflow-x: hidden;
+}
+
+body {
+    width: 100%;
+    margin: 0;
+    overflow-x: hidden;
+}
+
+.game {
+    width: 100%;
+    max-width: 640px;
+    margin: 0 auto;
+    padding: 16px;
+}
+
+img,
+canvas,
+video {
+    max-width: 100%;
+}
+
+.bar {
+    max-width: 100%;
+}
+
+.buttons,
+.menuButtons {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: center;
+    gap: 8px;
+}
+
+.buttons button,
+.menuButtons button {
+    max-width: 100%;
+    margin: 4px;
+}
+
+@media (max-width: 480px) {
+    .game {
+        padding: 12px;
+        border-radius: 0;
+    }
+
+    h1 {
+        font-size: 26px;
+        overflow-wrap: anywhere;
+    }
+
+    .status {
+        padding: 12px;
+        overflow-wrap: anywhere;
+    }
+
+    .equipmentColumns {
+        flex-wrap: wrap;
+        gap: 16px;
+    }
+
+    .equipmentColumns > div {
+        width: 100%;
+        min-width: 0;
+    }
+
+    #shopScreen,
+    #gachaScreen,
+    #inventoryScreen,
+    #equipmentScreen {
+        padding: 12px;
+    }
+
+    #shopList,
+    #itemList,
+    #materialList,
+    #inventoryEquipmentList,
+    #equipmentList,
+    #craftMaterialList,
+    #craftBaseList {
+        grid-template-columns: 1fr;
+    }
+}
+
+
+/* =========================
+   📱 Androidスマホ向け調整
+========================= */
+
+@media (max-width: 480px) {
+
+    /* ゲーム全体 */
+    .game {
+        width: 100%;
+        max-width: 100%;
+        margin: 0;
+        padding: 12px;
+        padding-bottom: 20px;
+        border-radius: 0;
+    }
+
+    /* タイトルの余白 */
+    .game h1 {
+        margin-top: 12px;
+        margin-bottom: 16px;
+        font-size: 24px;
+        line-height: 1.4;
+    }
+
+    /* ステータス欄 */
+    .status {
+        margin-bottom: 12px;
+        padding: 12px;
+    }
+
+    .status h2 {
+        margin-top: 8px;
+    }
+
+    /* メインボタンを2列に配置 */
+    .buttons {
+        display: grid;
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+        gap: 8px;
+        margin: 12px 0;
+    }
+
+    .buttons button {
+        width: 100%;
+        min-width: 0;
+        height: 44px;
+        margin: 0;
+        padding: 4px;
+        font-size: 14px;
+        overflow-wrap: anywhere;
+    }
+
+    /* 訓練メニューを画面下部に固定 */
+    #trainingMenu {
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: 12px;
+        z-index: 1000;
+
+        max-height: 65vh;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+
+        padding: 16px;
+        padding-bottom: 20px;
+        background: #303030;
+        border: 1px solid #666;
+        border-radius: 16px;
+        box-shadow: 0 0 24px rgba(0, 0, 0, 0.7);
+    }
+
+    #trainingMenu h2 {
+        margin-top: 0;
+    }
+
+    #trainingMenu button {
+        margin: 5px;
+    }
+
+    /* 戻るボタンを押しやすくする */
+    #trainingMenu button:last-child {
+        display: block;
+        margin: 12px auto 0;
+    }
+
+    /* マウス操作用の拡大効果をスマホでは抑える */
+    button:hover {
+        transform: none;
+    }
+}
+
+
+/* =========================
+   🏋️ 訓練中のステータス・ログ表示
+========================= */
+
+@media (max-width: 480px) {
+
+    /* 訓練画面を通常レイアウトに戻す */
+    #trainingMenu {
+        position: relative;
+        inset: auto;
+
+        width: 100%;
+        height: auto;
+        max-height: none;
+
+        overflow: visible;
+
+        box-sizing: border-box;
+
+        background: #303030;
+        border: 1px solid #666;
+        border-radius: 14px;
+
+        padding: 16px;
+        margin: 12px 0;
+
+        box-shadow: none;
+        z-index: 1;
+    }
+
+    /* ステータスを常に見やすく */
+    .status {
+        display: block;
+        padding: 12px;
+        margin-bottom: 12px;
+    }
+
+    /* ログも表示 */
+    .log {
+        display: block;
+        padding: 12px;
+        margin-top: 12px;
+    }
+
+    /* 訓練ボタン */
+    #trainingMenu button {
+        width: 100%;
+        min-height: 48px;
+        margin: 7px 0;
+    }
+}
+
+
+
+/* =====================================
+   Bデザイン：ネイビー × シルバー
+===================================== */
+
+button {
+    box-sizing: border-box;
+    position: relative;
+
+    /* 銀色の太い外枠とネイビーの本体 */
+    border: 4px solid transparent !important;
+    border-radius: 0 !important;
+
+    background:
+        linear-gradient(
+            180deg,
+            #527da9 0%,
+            #244b78 28%,
+            #153456 68%,
+            #0b203a 100%
+        ) padding-box,
+        linear-gradient(
+            135deg,
+            #ffffff 0%,
+            #aebfd0 18%,
+            #eaf4ff 35%,
+            #718ba5 55%,
+            #f5f9ff 75%,
+            #879eb5 100%
+        ) border-box !important;
+
+    color: #ffffff !important;
+    font-weight: bold;
+    letter-spacing: 0.04em;
+
+    /* 金属の光沢と立体感 */
+    box-shadow:
+        inset 0 2px 3px rgba(255,255,255,0.45),
+        inset 0 -4px 6px rgba(0,0,0,0.5),
+        0 4px 0 #071729,
+        0 5px 12px rgba(0,0,0,0.55) !important;
+
+    clip-path: polygon(
+        12px 0,
+        calc(100% - 12px) 0,
+        100% 12px,
+        100% calc(100% - 12px),
+        calc(100% - 12px) 100%,
+        12px 100%,
+        0 calc(100% - 12px),
+        0 12px
+    );
+
+    transition: filter 0.15s, transform 0.15s;
+}
+
+/* マウスを乗せたとき */
+button:hover {
+    filter: brightness(1.25);
+    transform: translateY(-2px);
+}
+
+/* 押したとき */
+button:active {
+    filter: brightness(0.9);
+    transform: translateY(2px);
+}
+
+/* 使用できないボタン */
+button:disabled {
+    filter: grayscale(0.8);
+    opacity: 0.55;
+    cursor: not-allowed;
+}
+
+/* スマホではホバー演出を無効化 */
+@media (max-width: 480px) {
+    button:hover {
+        transform: none;
+    }
+}
+/* =================================
+   Bデザイン：ボタン文字の調整
+================================= */
+
+button {
+    font-family:
+        "Noto Sans JP",
+        "Yu Gothic UI",
+        "Meiryo",
+        sans-serif !important;
+
+    font-size: 16px;
+    font-weight: 900 !important;
+
+    letter-spacing: 0.045em;
+    line-height: 1.35;
+
+    color: #ffffff !important;
+
+    text-shadow:
+        0 1px 1px rgba(0, 0, 0, 0.8),
+        0 0 2px rgba(255, 255, 255, 0.35);
+}
+
+
+/* =================================
+   GROWTH RPG - Premium Button Design
+================================= */
+
+/* 基本ボタン */
+button {
+    appearance: none;
+    background: linear-gradient(
+        180deg,
+        #34445e 0%,
+        #202d42 100%
+    );
+
+    color: #f4f6fa;
+
+    border: 1px solid #657895;
+    border-radius: 9px;
+
+    font-weight: 600;
+    letter-spacing: 0.4px;
+
+    box-shadow:
+        0 3px 0 #111c2c,
+        0 5px 12px rgba(0, 0, 0, 0.3),
+        inset 0 1px 0 rgba(255,255,255,0.12);
+
+    transition:
+        background 0.2s ease,
+        transform 0.15s ease,
+        box-shadow 0.2s ease,
+        border-color 0.2s ease;
+
+    cursor: pointer;
+}
+
+/* マウスを乗せたとき */
+button:hover:not(:disabled) {
+    background: linear-gradient(
+        180deg,
+        #455c7e 0%,
+        #2b3d59 100%
+    );
+
+    border-color: #a9bdd9;
+
+    box-shadow:
+        0 3px 0 #111c2c,
+        0 5px 15px rgba(60, 120, 200, 0.25),
+        inset 0 1px 0 rgba(255,255,255,0.18);
+
+    transform: translateY(-2px);
+}
+
+/* 押したとき */
+button:active:not(:disabled) {
+    transform: translateY(2px);
+
+    box-shadow:
+        0 1px 0 #111c2c,
+        inset 0 2px 5px rgba(0,0,0,0.3);
+}
+
+/* キーボード操作時 */
+button:focus-visible {
+    outline: 2px solid #d9bd76;
+    outline-offset: 3px;
+}
+
+/* 使用できないボタン */
+button:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    filter: grayscale(0.5);
+}
+
+/* スマホ対応 */
+@media (max-width: 480px) {
+    button {
+        border-radius: 8px;
+        letter-spacing: 0.2px;
+    }
+
+    button:hover:not(:disabled) {
+        transform: none;
+    }
+}
+
+/* 動きを控えたい環境への対応 */
+@media (prefers-reduced-motion: reduce) {
+    button {
+        transition: none;
+    }
+}
+
+
+/* =================================
+   GROWTH RPG - Premium Typography
+   文字フォントのみ変更
+================================= */
+
+/* ボタンの文字 */
+button {
+    font-family:
+        "Yu Mincho",
+        "Hiragino Mincho ProN",
+        "Noto Serif JP",
+        "MS PMincho",
+        serif;
+
+    font-weight: 500;
+    letter-spacing: 0.8px;
+}
+
+/* ボタン内の文字を含む要素 */
+button span {
+    font-family: inherit;
+    font-weight: inherit;
+    letter-spacing: inherit;
+}
+/* すべてのボタンの文字フォント */
+button,
+button * {
+    font-family: 'Noto Serif JP', serif !important;
+}
+
+/* ボタン内の文字を改行させない */
+button {
+    white-space: nowrap !important;
+}
+
+/* ボタン内の文字サイズを少し小さくする */
+button {
+    font-size: 0.9em !important;
+    white-space: nowrap !important;
+}
+
+/* ボタン内の文字にもサイズを反映 */
+button * {
+    font-size: inherit !important;
+}
+
+
+/* ステータス画面のリセットボタンだけ調整 */
+.reset-status-btn {
+    width: 180px !important;
+    min-width: 180px;
+    max-width: none;
+    white-space: nowrap !important;
+    box-sizing: border-box;
+    font-size: 0.9em !important;
+    padding: 10px !important;
+}
+
+
+/* =========================
+   装備欄ボタンのデザイン
+========================= */
+
+.equipmentItem {
+    display: block;
+    width: 100%;
+    box-sizing: border-box;
+
+    margin: 12px 0;
+    padding: 14px 12px;
+
+    color: white;
+    font-size: 15px;
+    font-weight: bold;
+    line-height: 1.8;
+    text-align: center;
+
+    background: linear-gradient(
+        to bottom,
+        #477da9,
+        #17436c,
+        #09223d
+    );
+
+    border: 3px solid #c5d9ed;
+    border-radius: 10px;
+
+    box-shadow:
+        inset 0 3px 5px rgba(255,255,255,0.4),
+        inset 0 -4px 5px rgba(0,0,0,0.5),
+        0 3px 6px rgba(0,0,0,0.5);
+
+    cursor: pointer;
+
+    transition: 0.2s;
+}
+
+/* マウスを合わせたとき */
+.equipmentItem:hover {
+    background: linear-gradient(
+        to bottom,
+        #65a9e0,
+        #24649c,
+        #103455
+    );
+
+    box-shadow:
+        0 0 12px #55baff,
+        inset 0 2px 5px rgba(255,255,255,0.5);
+
+    transform: translateY(-2px);
+}
+
+/* クリックしたとき */
+.equipmentItem:active {
+    transform: scale(0.97);
+
+    box-shadow:
+        inset 0 3px 8px rgba(0,0,0,0.6);
+}
+
+
+/* ガチャボタン専用 */
+.gachaPullButton {
+    width: 100%;
+    max-width: 340px;
+    min-height: 55px;
+    padding: 12px;
+    margin: 10px auto;
+
+    display: block;
+    box-sizing: border-box;
+
+    font-size: 16px;
+    line-height: 1.5;
+    white-space: normal;
+}
+
+/* ==============================
+   🛠️ 素材交換
+============================== */
+
+.shopFooter {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.shopFooter button {
+    margin: 0;
+}
+
+.openMaterialExchangeButton {
+    position: static;
+    width: 150px;
+    min-height: 48px;
+    background: #34445e;
+}
+
+.materialExchangeModal {
+    position: fixed;
+    inset: 0;
+    z-index: 1300;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+    background: rgba(0, 0, 0, 0.72);
+}
+
+.materialExchangePanel {
+    width: min(520px, 100%);
+    max-height: 82vh;
+    overflow-y: auto;
+    box-sizing: border-box;
+    padding: 18px;
+    background: #252525;
+    border: 2px solid #657895;
+    border-radius: 14px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.7);
+}
+
+.materialExchangePanel h2 {
+    margin-top: 0;
+    text-align: center;
+    color: gold;
+}
+
+.materialExchangeStone {
+    margin: 10px 0;
+    text-align: center;
+    font-size: 18px;
+}
+
+.materialExchangeStone span {
+    color: #b9f2ff;
+    font-weight: bold;
+}
+
+.materialExchangeRule {
+    margin: 8px 0 14px;
+    text-align: center;
+    color: #ccc;
+}
+
+#materialExchangeList {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+}
+
+.materialExchangeCard {
+    box-sizing: border-box;
+    padding: 12px;
+    background: #333;
+    border: 1px solid #666;
+    border-radius: 10px;
+}
+
+.materialExchangeCard.disabled {
+    opacity: 0.65;
+}
+
+.materialExchangeName {
+    min-height: 42px;
+    font-weight: bold;
+    line-height: 1.35;
+}
+
+.materialExchangeAmount {
+    margin: 6px 0;
+    color: #ccc;
+}
+
+.materialExchangeCard label {
+    display: block;
+    margin: 8px 0;
+    font-size: 14px;
+}
+
+.materialExchangeQuantity {
+    width: 100%;
+    margin-top: 6px;
+    padding: 7px;
+    box-sizing: border-box;
+    border: 1px solid #777;
+    border-radius: 6px;
+    background: #202020;
+    color: #fff;
+}
+
+.materialExchangeCard button {
+    width: 100%;
+    min-height: 40px;
+    margin: 6px 0 0;
+}
+
+.materialExchangeNotice {
+    grid-column: 1 / -1;
+    margin: 10px 0;
+    text-align: center;
+    color: #ccc;
+}
+
+.closeMaterialExchangeButton {
+    display: block;
+    width: 130px;
+    margin: 16px auto 0;
+}
+
+@media (max-width: 480px) {
+    .openMaterialExchangeButton {
+        width: 140px;
+    }
+
+    #materialExchangeList {
+        grid-template-columns: 1fr;
+    }
+
+    .materialExchangePanel {
+        max-height: 84vh;
+        padding: 14px;
+    }
+}
+
+.homeReturnButton {
+    box-sizing: border-box;
+    width: 156px;
+    min-width: 156px;
+    max-width: 100%;
+    padding-right: 12px;
+    padding-left: 12px;
+    white-space: nowrap;
+}
+
+a.homeReturnButton {
+    display: inline-flex;
+    min-height: 45px;
+    align-items: center;
+    justify-content: center;
+    text-decoration: none;
+}
+
+.encyclopediaPanel {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    width: 100%;
+    max-height: min(720px, calc(100vh - 60px));
+    max-height: min(720px, calc(100dvh - 60px));
+    overflow: hidden;
+    box-sizing: border-box;
+    padding: 16px;
+    background: #252525;
+    border: 1px solid #666;
+    border-radius: 8px;
+}
+
+.encyclopediaPanel > h2 {
+    margin: 0;
+    color: #e4d28a;
+}
+
+.encyclopediaDestinations {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    margin: auto 0;
+}
+
+.encyclopediaDestinations button {
+    width: 100%;
+    min-width: 0;
+    min-height: 64px;
+    height: auto;
+    margin: 0;
+    padding: 10px;
+    white-space: normal !important;
+}
+.encyclopediaPanel > .homeReturnButton {
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+}
+
+#encyclopediaHomeScreen > .homeReturnButton {
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+}
+
+.monsterBookHeader {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.monsterBookHeader h2 {
+    margin: 0;
+    color: #e4d28a;
+}
+
+#monsterBookSummary {
+    color: #c8d8e8;
+    font-variant-numeric: tabular-nums;
+}
+
+.monsterBookTabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.monsterBookTabs .monsterBookTab {
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 40px;
+    margin: 0;
+    padding: 7px 10px;
+    white-space: normal !important;
+    line-height: 1.3;
+}
+
+.monsterBookTabs .monsterBookTab[aria-selected="true"] {
+    outline: 2px solid #d9bd76;
+    outline-offset: 1px;
+}
+
+.monsterBookGrid {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+}
+
+.monsterBookEntry {
+    display: grid;
+    grid-template-columns: 48px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    min-height: max-content;
+    box-sizing: border-box;
+    padding: 8px 8px 12px;
+    background: #30343a;
+    border: 1px solid #59616b;
+    border-radius: 6px;
+}
+
+.monsterBookSprite,
+.monsterBookUnknownSprite {
+    display: flex;
+    width: 48px;
+    height: 48px;
+    align-items: center;
+    justify-content: center;
+    object-fit: contain;
+    image-rendering: pixelated;
+}
+
+.monsterBookUnknownSprite {
+    border: 1px solid #6f7780;
+    background: #3a3f45;
+    color: #d3d8df;
+    font-size: 24px;
+    font-weight: bold;
+}
+
+.monsterBookEntryInfo {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+}
+
+.monsterBookEntryHeading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.monsterBookEntryHeading h3 {
+    min-width: 0;
+    margin: 0;
+    color: #f0e2b1;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+.materialBookTabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+.materialBookTabs .materialBookTab {
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 40px;
+    margin: 0;
+    padding: 7px 12px;
+    white-space: normal !important;
+    line-height: 1.3;
+}
+.materialBookTabs .materialBookTab[aria-selected="true"] {
+    outline: 2px solid #d9bd76;
+    outline-offset: 1px;
+}
+.materialBookGrid {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+}
+.materialBookEntry {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    min-height: max-content;
+    box-sizing: border-box;
+    padding: 10px 10px 12px;
+    background: #30343a;
+    border: 1px solid #59616b;
+    border-radius: 6px;
+}
+.materialBookIcon {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+.materialBookGrid .isUnknown .materialBookIcon {
+    border: 1px solid #6f7780;
+    background: #3a3f45;
+    color: #d3d8df;
+}
+.materialBookEntryInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+.materialBookEntryHeading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+.materialBookEntryHeading h3 {
+    min-width: 0;
+    margin: 0;
+    color: #f0e2b1;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.materialBookEntry[data-material-id="legacyDemonWing"] .materialBookEntryHeading {
+    flex-direction: column;
+    align-items: stretch;
+}
+
+.materialBookEntry[data-material-id="legacyDemonWing"] .materialBookEntryHeading h3 {
+    font-size: 14px;
+}
+.materialBookStatus,
+.materialBookOwned,
+.materialBookSource,
+.materialBookEffect,
+.materialBookNote {
+    color: #cbd4df;
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+.materialBookNote {
+    color: #e8c985;
+}
+
+.monsterBookStatus,
+.monsterBookDefeats {
+    color: #b7c8d9;
+    font-size: 12px;
+    white-space: nowrap;
+}
+
+.monsterBookEntryInfo p {
+    margin: 4px 0;
+    color: #d0d0d0;
+    font-size: 13px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.monsterBookDefeats {
+    display: block;
+    margin-top: 4px;
+    margin-bottom: 4px;
+    line-height: 1.35;
+    white-space: normal;
+    overflow-wrap: anywhere;
+}
+
+.monsterBookScreen > .homeReturnButton,
+#monsterBookScreen > .homeReturnButton {
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+}
+
+.materialBookTabs {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.materialBookTabs .materialBookTab {
+    width: auto;
+    min-width: 0;
+    height: auto;
+    min-height: 40px;
+    margin: 0;
+    padding: 7px 12px;
+    white-space: normal !important;
+    line-height: 1.3;
+}
+
+.materialBookTabs .materialBookTab[aria-selected="true"] {
+    outline: 2px solid #d9bd76;
+    outline-offset: 1px;
+}
+
+.materialBookGrid {
+    display: grid;
+    flex: 1 1 auto;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-auto-rows: max-content;
+    align-content: start;
+    gap: 8px;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 2px;
+}
+
+.materialBookEntry {
+    display: grid;
+    grid-template-columns: 44px minmax(0, 1fr);
+    align-items: start;
+    gap: 10px;
+    min-width: 0;
+    min-height: max-content;
+    box-sizing: border-box;
+    padding: 10px 10px 12px;
+    background: #30343a;
+    border: 1px solid #59616b;
+    border-radius: 6px;
+}
+
+.materialBookIcon {
+    display: flex;
+    width: 44px;
+    height: 44px;
+    align-items: center;
+    justify-content: center;
+    font-size: 24px;
+}
+
+.materialBookEntryInfo {
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    min-width: 0;
+}
+
+.materialBookEntryHeading {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 4px 8px;
+}
+
+.materialBookEntryHeading h3 {
+    min-width: 0;
+    margin: 0;
+    color: #f0e2b1;
+    font-size: 15px;
+    overflow-wrap: anywhere;
+}
+
+.materialBookStatus,
+.materialBookOwned,
+.materialBookSource,
+.materialBookEffect,
+.materialBookNote {
+    color: #cbd4df;
+    font-size: 12px;
+    line-height: 1.4;
+    overflow-wrap: anywhere;
+}
+
+.materialBookNote {
+    color: #e8c985;
+}
+
+.materialBookGrid .isUnknown .materialBookIcon {
+    border: 1px solid #6f7780;
+    background: #3a3f45;
+    color: #d3d8df;
+}
+
+.materialBookScreen > .homeReturnButton,
+#materialBookScreen > .homeReturnButton {
+    flex: 0 0 auto;
+    align-self: center;
+    margin: 0;
+}
+
+@media (max-width: 480px) {
+    .encyclopediaPanel {
+        max-height: calc(100vh - 24px);
+        max-height: calc(100dvh - 24px);
+        gap: 8px;
+        padding: 12px;
+    }
+
+    .monsterBookGrid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+    .materialBookGrid,
+    .encyclopediaDestinations {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .materialBookGrid {
+        grid-template-columns: minmax(0, 1fr);
+    }
+
+    .monsterBookEntry {
+        grid-template-columns: 44px minmax(0, 1fr);
+        gap: 8px;
+        min-height: 76px;
+        padding: 7px;
+    }
+
+    .monsterBookSprite,
+    .monsterBookUnknownSprite {
+        width: 44px;
+        height: 44px;
+    }
+
+    .encyclopediaDestinations {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+
+.materialBookIcon img {
+    display: block;
+    width: 40px;
+    height: 40px;
+    object-fit: contain;
+    image-rendering: pixelated;
+}

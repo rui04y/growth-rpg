@@ -1,4 +1,21 @@
 let battleDrops = [];
+const timedBoostItems = [
+    {
+        id: "luckyCharm",
+        name: "🍀 幸運のお守り",
+        description: "素材ドロップ率が2倍（30分）",
+        price: 200,
+        durationKey: "luckyCharmExpiresAt"
+    },
+    {
+        id: "expPotion",
+        name: "✨ 経験値の秘薬",
+        description: "敵撃破時の経験値が2倍（30分）",
+        price: 200,
+        durationKey: "expPotionExpiresAt"
+    }
+];
+
 let player = {
 
 
@@ -61,6 +78,12 @@ let player = {
     },
     trainingLastRecovery: Date.now(),
     dailyDungeonDate: null,
+    dailyDungeonReadyAt: null,
+    dailyQuests: null,
+    achievements: null,
+    monsterBook: {},
+    materialBook: {},
+    materialIdMigrations: { demonMaterialsSplitV2: true },
     
     maxTrainingCount: 30,
 
@@ -73,7 +96,13 @@ let player = {
 
     items: {
         potion: 0,
-        manaPotion: 0
+        manaPotion: 0,
+        luckyCharm: 0,
+        expPotion: 0
+    },
+    timedBoosts: {
+        luckyCharmExpiresAt: 0,
+        expPotionExpiresAt: 0
     },
 
 
@@ -543,6 +572,129 @@ function updateScreen() {
     if(magicStone){
         magicStone.textContent = player.magicStone;
     }
+
+    updateTimedBoostStatus();
+}
+
+function getTimedBoostRemaining(itemData, now = Date.now()){
+
+    return Math.max(
+        0,
+        (Number(player.timedBoosts?.[itemData.durationKey]) || 0) - now
+    );
+}
+
+function isTimedBoostActive(itemId, now = Date.now()){
+
+    const itemData = timedBoostItems.find(item => item.id === itemId);
+    return itemData ? getTimedBoostRemaining(itemData, now) > 0 : false;
+}
+
+function grantEnemyExperience(enemy){
+
+    playSE(enemy.boss ? "boss_defeat" : "enemy_defeat");
+    const multiplier = isTimedBoostActive("expPotion") ? 2 : 1;
+    player.exp += enemy.exp * multiplier;
+    recordMonsterDefeat(enemy);
+}
+
+function formatBoostTimeRemaining(milliseconds){
+
+    const totalSeconds = Math.ceil(milliseconds / 1000);
+    const hours = Math.floor(totalSeconds / 3600);
+    const minutes = Math.floor((totalSeconds % 3600) / 60);
+    const seconds = totalSeconds % 60;
+    const twoDigits = value => String(value).padStart(2, "0");
+
+    return hours > 0
+        ? `${hours}:${twoDigits(minutes)}:${twoDigits(seconds)}`
+        : `${twoDigits(minutes)}:${twoDigits(seconds)}`;
+}
+
+function updateTimedBoostStatus(){
+
+    if(!document.body){
+        return;
+    }
+
+    let status = document.getElementById("activeBoostStatus");
+
+    if(!status){
+        status = document.createElement("div");
+        status.id = "activeBoostStatus";
+        status.className = "activeBoostStatus";
+        status.setAttribute("aria-label", "発動中の強化アイテム");
+        document.body.appendChild(status);
+    }
+
+    const now = Date.now();
+    player.timedBoosts = player.timedBoosts || {};
+    for(const itemData of timedBoostItems){
+        if(getTimedBoostRemaining(itemData, now) === 0){
+            player.timedBoosts[itemData.durationKey] = 0;
+        }
+    }
+    const activeItems = timedBoostItems.filter(item =>
+        getTimedBoostRemaining(item, now) > 0
+    );
+
+    if(activeItems.length === 0){
+        status.hidden = true;
+        status.textContent = "";
+        return;
+    }
+
+    status.hidden = false;
+    status.innerHTML = activeItems.map(item => `
+        <div>${item.name} <span>残り ${formatBoostTimeRemaining(getTimedBoostRemaining(item, now))}</span></div>
+    `).join("");
+}
+
+function renderTimedBoostItems(container){
+
+    const ownedItems = timedBoostItems.filter(item =>
+        (Number(player.items?.[item.id]) || 0) > 0
+    );
+
+    if(ownedItems.length === 0){
+        return;
+    }
+
+    container.insertAdjacentHTML("beforeend", `
+        <h3>✨ 時間制限付き強化</h3>
+        ${ownedItems.map(item => `
+            <div class="timedBoostInventoryItem">
+                <strong>${item.name} ×${Number(player.items[item.id]) || 0}</strong>
+                <p>${item.description}</p>
+                <button type="button" onclick="useTimedBoostItem('${item.id}')">使用する</button>
+            </div>
+        `).join("")}
+    `);
+}
+
+function useTimedBoostItem(itemId){
+
+    const itemData = timedBoostItems.find(item => item.id === itemId);
+    const itemCount = Number(player.items?.[itemId]) || 0;
+
+    if(!itemData || itemCount < 1){
+        log("✨ 使用できる強化アイテムを持っていません。");
+        return;
+    }
+
+    const now = Date.now();
+    player.timedBoosts = player.timedBoosts || {};
+    player.timedBoosts[itemData.durationKey] =
+        Math.max(now, Number(player.timedBoosts[itemData.durationKey]) || 0) + 30 * 60 * 1000;
+    player.items[itemId] = itemCount - 1;
+
+    updateScreen();
+    if(typeof updateInventoryPage === "function"){
+        updateInventoryPage();
+    }
+    autoSave();
+    log(`${itemData.name}を使用しました。効果時間を30分追加しました。`);
+    playSE("item_use");
 }
 
 // =========================
@@ -867,10 +1019,12 @@ function train(type) {
         );
     }
       // 全体の訓練回数を増やす
-    player.totalTrainingCount++;
+            player.totalTrainingCount++;
+        recordDailyQuestProgress("training", 1);
 
     updateScreen();
     autoSave();
+
 
 }
 
@@ -888,29 +1042,63 @@ function recoverTrainingEfficiency() {
         return;
     }
 
-    // 1時間につき訓練回数を1回分減らす
-    player.trainingCount.atk = Math.max(
-        0,
-        player.trainingCount.atk - hours
-    );
-
-    player.trainingCount.def = Math.max(
-        0,
-        player.trainingCount.def - hours
-    );
-
-    player.trainingCount.hp = Math.max(
-        0,
-        player.trainingCount.hp - hours
-    );
-
-    player.trainingCount.mp = Math.max(
-        0,
-        player.trainingCount.mp - hours
-    );
+    for(const type of ["atk", "def", "hp", "mp"]){
+        player.trainingCount[type] = Math.max(
+            0,
+            (Number(player.trainingCount[type]) || 0) - hours
+        );
+    }
 
     // 回復した時間を記録
     player.trainingLastRecovery += hours * 3600000;
+}
+
+function getTrainingRecoveryRemainingMs(){
+
+    recoverTrainingEfficiency();
+
+    const pendingRecoveries = Math.max(
+        0,
+        ...["atk", "def", "hp", "mp"].map(type =>
+            Number(player.trainingCount?.[type]) || 0
+        )
+    );
+
+    if(pendingRecoveries === 0){
+        return 0;
+    }
+
+    const hourMs = 3600000;
+    const elapsed = Math.max(0, Date.now() - player.trainingLastRecovery);
+    const timeUntilNextRecovery = hourMs - (elapsed % hourMs);
+
+    return (pendingRecoveries - 1) * hourMs + timeUntilNextRecovery;
+}
+
+function getNextDailyDungeonReset(now = Date.now()){
+
+    const nextReset = new Date(now);
+    nextReset.setHours(24, 0, 0, 0);
+    return nextReset.getTime();
+}
+
+function getDailyDungeonReadyAt(now = Date.now()){
+
+    if(player.dailyDungeonDate !== new Date(now).toDateString()){
+        return 0;
+    }
+
+    const savedReadyAt = Number(player.dailyDungeonReadyAt);
+
+    return Number.isFinite(savedReadyAt) && savedReadyAt > 0
+        ? savedReadyAt
+        : getNextDailyDungeonReset(now);
+}
+
+function getDailyDungeonRemainingMs(now = Date.now()){
+
+    const readyAt = getDailyDungeonReadyAt(now);
+    return readyAt ? Math.max(0, readyAt - now) : 0;
 }
 
 
@@ -937,6 +1125,7 @@ function closeTrainingMenu(){
 
 function levelUp() {
 
+    playSE("level_up");
     player.level++;
 
     // 通常のステータス上昇
@@ -1114,7 +1303,7 @@ function adventure(dungeonType = "grassland") {
         {
             name:"デーモン",
             hp:600, maxHp:600, atk:55, exp:250, gold:110,
-            drop:"demonHorn", dropRate:0.4,
+            drop:"demonBeastHorn", dropRate:0.4,
             rareDrop:"magicCrystalCore", rareDropRate:0.05
         },
 
@@ -1235,16 +1424,16 @@ function adventure(dungeonType = "grassland") {
 
     const rare = { 
         grassland:
-            {name:"なんか珍しいやつ", hp:400, maxHp:400, atk:1, exp:1500, gold:500, boss:true},
+            {name:"なんか珍しいやつ", hp:400, maxHp:400, atk:1, exp:1000, gold:100, boss:true},
 
         cave:
-            {name:"なんか珍しいやつ", hp:1000, maxHp:1000, atk:1, exp:2000, gold:1000, boss:true},
+            {name:"なんか珍しいやつ", hp:1000, maxHp:1000, atk:1, exp:4000, gold:4000, boss:true},
 
         volcano:
-            {name:"なんか珍しいやつ", hp:4500, maxHp:4500, atk:1, exp:4000, gold:2000, boss:true},
+            {name:"なんか珍しいやつ", hp:4500, maxHp:4500, atk:1, exp:6000, gold:6000, boss:true},
 
         castle:
-            {name:"なんか珍しいやつ", hp:50000, maxHp:50000, atk:1, exp:7000, gold:5000, boss:true}
+            {name:"なんか珍しいやつ", hp:50000, maxHp:50000, atk:1, exp:10000, gold:10000, boss:true}
     };
 
 
@@ -1305,6 +1494,7 @@ function adventure(dungeonType = "grassland") {
 
     }
 
+    recordMonsterEncounter(enemy);
     
     inBattle = true;
     battleDrops = [];
@@ -1324,6 +1514,7 @@ function adventure(dungeonType = "grassland") {
     document.getElementById("battle").style.display = "block";
 
     document.getElementById("enemyName").textContent = enemy.name;
+    updateEnemyDisplay(enemy);
     document.getElementById("enemyHp").textContent = enemy.hp;
     document.getElementById("enemyMaxHp").textContent = enemy.maxHp;
     document.getElementById("enemyHpBar").style.width = "100%";
@@ -1342,15 +1533,14 @@ function dailyDungeon(){
         return;
     }
 
-    const today = new Date().toDateString();
-
-    if(player.dailyDungeonDate === today){
+    if(getDailyDungeonRemainingMs() > 0){
         log("🌅 今日のデイリーダンジョンはもう挑戦済みです！");
         return;
     }
 
     // 挑戦済みにする
-    player.dailyDungeonDate = today;
+    player.dailyDungeonDate = new Date().toDateString();
+    player.dailyDungeonReadyAt = getNextDailyDungeonReset();
 
     // デイリー専用の敵
     enemy = {
@@ -1365,6 +1555,8 @@ function dailyDungeon(){
         paralysis: 0,
         stunned: 0
     };
+
+    recordMonsterEncounter(enemy);
 
     inBattle = true;
 
@@ -1387,6 +1579,7 @@ function dailyDungeon(){
     log("⚔️ " + enemy.name + " が現れた！");
     
     document.getElementById("battle").style.display = "block";
+    updateEnemyDisplay(enemy);
 
     updateScreen();
 
@@ -1423,10 +1616,11 @@ const materialData = {
     wyvernWing: "🐉 ワイバーンの翼",
 
     lichSoul: "👻 リッチの魂",
-    demonHorn: "👿 デーモンの角",
+    demonBeastHorn: "👿 デーモンの角",
     knightMedal: "⚔️ 魔王軍騎士の勲章",
     deathKnightFragment: "💀 デスナイトの欠片",
-    demonWing: "👿 悪魔の翼",
+    demonHorn: "👿 悪魔の角",
+    legacyDemonWing: "👿 旧・悪魔の翼（分類未確定）",
     magicCrystal: "💎 魔晶石",
 
     giantWolfFang: "🐺 巨大オオカミの牙",
@@ -1434,9 +1628,6 @@ const materialData = {
     fireDragonHeart: "🔥 炎竜の心臓",
     demonGeneralCore: "⚔️ 魔将の核"
 
-
-    
-    
 
     
 };
@@ -1473,11 +1664,12 @@ const materialExchangeData = {
 
     // 🏰 魔王城
     lichSoul: 22,
-    demonHorn: 25,
+    demonBeastHorn: 25,
     knightMedal: 30,
 
     deathKnightFragment: 32,
-    demonWing: 35,
+    demonHorn: 35,
+    legacyDemonWing: 35,
     magicCrystal: 40,
 
     // 👑 中ボス
@@ -1486,6 +1678,8 @@ const materialExchangeData = {
     fireDragonHeart: 60,
     demonGeneralCore: 100
 };
+
+const materialExchangeRates = materialExchangeData;
 
 const rareMaterialData = {
 
@@ -1592,6 +1786,12 @@ const rareMaterialData = {
         value: 0.05
     },
 
+    legacyDemonWing: {
+        name: "👿 旧・悪魔の翼（分類未確定）",
+        effect: "allSkillPowerUp",
+        value: 0.05
+    },
+
     demonGeneralBattleCore: {
         name: "⚔️ 魔将の戦核",
         effect: "allStatus",
@@ -1619,7 +1819,10 @@ function rareEnemyDrop(enemy){
     }
 
     // 確率判定
-    if(Math.random() >= enemy.rareDropRate){
+    const dropRate = isTimedBoostActive("luckyCharm")
+        ? Math.min(1, enemy.rareDropRate * 2)
+        : enemy.rareDropRate;
+    if(Math.random() >= dropRate){
         return;
     }
 
@@ -1634,6 +1837,9 @@ function rareEnemyDrop(enemy){
     }
 
     player.materials[enemy.rareDrop]++;
+    registerMaterialDiscovery(enemy.rareDrop);
+    recordAchievementProgress("materialsCollected", 1);
+    recordDailyQuestProgress("materials", 1);
 
     const dropName =
         rareMaterialData[enemy.rareDrop].name;
@@ -1733,7 +1939,10 @@ function enemyDrop(enemy){
     }
 
     // ドロップ確率判定
-    if(Math.random() >= enemy.dropRate){
+    const dropRate = isTimedBoostActive("luckyCharm")
+        ? Math.min(1, enemy.dropRate * 2)
+        : enemy.dropRate;
+    if(Math.random() >= dropRate){
         return;
     }
 
@@ -1749,6 +1958,9 @@ function enemyDrop(enemy){
 
     // 素材を1個追加
     player.materials[enemy.drop]++;
+    registerMaterialDiscovery(enemy.drop);
+    recordAchievementProgress("materialsCollected", 1);
+    recordDailyQuestProgress("materials", 1);
 
     const dropName = materialData[enemy.drop];
 
@@ -1875,21 +2087,110 @@ function heal() {
     autoSave();
 }
 
+function restoreAfterBattle(){
+
+    player.hp = getTotalMaxHp();
+    player.mp = getTotalMaxMp();
+    updateScreen();
+}
+
 function saveGame() {
     localStorage.setItem("growthRPG", JSON.stringify(player));
     log("💾 セーブしました！");
 }
 function autoSave() {
     localStorage.setItem("growthRPG", JSON.stringify(player));
+    updateQuestNotification();
+
+    if(
+        document.getElementById("questScreen")?.style.display === "block" &&
+        document.getElementById("achievementTabButton")?.getAttribute("aria-selected") === "true"
+    ){
+        renderAchievements();
+    }
 }
 
 function loadGame() {
 
     let save = localStorage.getItem("growthRPG");
+    let materialBookStateChanged = false;
 
     if (save) {
 
         player = JSON.parse(save);
+        player.items = Object.assign(
+            { potion: 0, manaPotion: 0, luckyCharm: 0, expPotion: 0 },
+            player.items || {}
+        );
+        player.timedBoosts = Object.assign(
+            { luckyCharmExpiresAt: 0, expPotionExpiresAt: 0 },
+            player.timedBoosts || {}
+        );
+        player.monsterBook = player.monsterBook && typeof player.monsterBook === "object" && !Array.isArray(player.monsterBook)
+            ? player.monsterBook
+            : {};
+        if(!player.materialBook || typeof player.materialBook !== "object" || Array.isArray(player.materialBook)){
+            player.materialBook = {};
+            materialBookStateChanged = true;
+        }
+        player.materials = player.materials && typeof player.materials === "object" && !Array.isArray(player.materials)
+            ? player.materials
+            : {};
+        player.materialIdMigrations = player.materialIdMigrations && typeof player.materialIdMigrations === "object" && !Array.isArray(player.materialIdMigrations)
+            ? player.materialIdMigrations
+            : {};
+
+        if(!player.materialIdMigrations.demonMaterialsSplitV2){
+                const oldWingCount = Math.max(0, Number(player.materials.demonWing) || 0);
+                const legacyWingCount = Math.max(0, Number(player.materials.legacyDemonWing) || 0);
+                const oldDemonHornCount = Math.max(0, Number(player.materials.demonHorn) || 0);
+                const demonBeastHornCount = Math.max(0, Number(player.materials.demonBeastHorn) || 0);
+
+                if(Object.prototype.hasOwnProperty.call(player.materials, "demonWing")){
+                    if(oldWingCount > 0){
+                        player.materials.legacyDemonWing = Math.max(oldWingCount, legacyWingCount);
+                    }
+                    delete player.materials.demonWing;
+                }
+
+                if(Object.prototype.hasOwnProperty.call(player.materials, "demonHorn")){
+                    if(oldDemonHornCount > 0){
+                        player.materials.demonBeastHorn = Math.max(oldDemonHornCount, demonBeastHornCount);
+                    }
+                    delete player.materials.demonHorn;
+                }
+
+                if(player.materialBook.demonWing){
+                    player.materialBook.legacyDemonWing = true;
+                    delete player.materialBook.demonWing;
+                }
+                if(player.materialBook.demonHorn){
+                    player.materialBook.demonBeastHorn = true;
+                    delete player.materialBook.demonHorn;
+                }
+
+                if(Array.isArray(player.craftedEquipment)){
+                    for(const item of player.craftedEquipment){
+                        if(Array.isArray(item.materials)){
+                            item.materials = item.materials.map(materialId => {
+                                if(materialId === "demonWing") return "legacyDemonWing";
+                                if(materialId === "demonHorn") return "demonBeastHorn";
+                                return materialId;
+                            });
+                        }
+                    }
+                }
+
+                player.materialIdMigrations.demonMaterialsSplitV2 = true;
+                materialBookStateChanged = true;
+            }
+
+        for(const [materialId, amount] of Object.entries(player.materials || {})){
+            if(Number(amount) > 0 && !player.materialBook[materialId]){
+                player.materialBook[materialId] = true;
+                materialBookStateChanged = true;
+            }
+        }
 
         // 称号システムの旧セーブデータ対応
         if(!player.titles){
@@ -1953,6 +2254,17 @@ function loadGame() {
 
         log("セーブデータがありません。");
     }
+
+    const dailyQuestStateChanged = ensureDailyQuestState();
+    const achievementStateChanged = ensureAchievementState();
+    if(
+        (dailyQuestStateChanged || achievementStateChanged || materialBookStateChanged) &&
+        localStorage.getItem("growthRPG")
+    ){
+        autoSave();
+    }
+    updateQuestNotification();
+    scheduleDailyQuestReset();
 }
 
 // =========================
@@ -2226,6 +2538,7 @@ function hasDragonKingRageTraitCombo(){
 function attack(){
 
     if(!inBattle) return;
+    playSE("attack_swing");
     
     let totalAtk = getTotalAtk();
 
@@ -2458,12 +2771,9 @@ function attack(){
     log("➕ 加算発動！ 与えるダメージ +50%");
     }
 
-    enemy.hp -= damage;
+    applyEnemyDamage(damage);
+    playSE("hit");
     log("⚔️ " + damage + "ダメージを与えた！");
-
-    if(enemy.hp < 0){
-        enemy.hp = 0;
-    }
 
     document.getElementById("enemyHp").textContent = enemy.hp;
 
@@ -2502,7 +2812,7 @@ function attack(){
         }
         }
 
-        player.exp += enemy.exp;
+        grantEnemyExperience(enemy);
         player.gold += enemy.gold;
 
         log(enemy.name + " を倒した！");
@@ -2523,6 +2833,7 @@ function attack(){
     }
 
     inBattle = false;
+    restoreAfterBattle();
     playTownBGM();
 
     autoSave();
@@ -2541,6 +2852,7 @@ function runAway(){
     if(!inBattle) return;
 
     inBattle = false;
+    restoreAfterBattle();
     playTownBGM();
 
     autoSave();
@@ -2566,6 +2878,7 @@ function skill(){
     console.log("skill発動", player.effects);
 
     if(!inBattle) return;
+    playSE("heavy_attack");
 
     if(player.mp < 5){
         log("MPが足りない！");
@@ -2584,11 +2897,7 @@ function skill(){
     log("🌲 森王の剣の効果発動！");
     }
 
-    enemy.hp -= damage;
-
-    if(enemy.hp < 0){
-        enemy.hp = 0;
-    }
+    applyEnemyDamage(damage);
 
     document.getElementById("enemyHp").textContent = enemy.hp;
 
@@ -2632,7 +2941,7 @@ function skill(){
         }
         }
      
-        player.exp += enemy.exp;
+        grantEnemyExperience(enemy);
         player.gold += enemy.gold;
         enemyDrop(enemy);
         rareEnemyDrop(enemy);
@@ -2649,6 +2958,7 @@ function skill(){
         unlockNextStage(currentDungeon);
         }
         inBattle = false;
+        restoreAfterBattle();
         playTownBGM();
 
         autoSave();
@@ -2673,6 +2983,8 @@ function showShopCategory(category){
     shopList.innerHTML = "";
 
     document.getElementById("shopGold").textContent = player.gold;
+    document.getElementById("shopMagicStone").textContent =
+        player.magicStone || 0;
 
 
     // =====================
@@ -2852,6 +3164,405 @@ function showShopCategory(category){
 
     }
 
+    // =====================
+    // 🎁 特別
+    // =====================
+
+    if(category === "special"){
+
+        magicStonePacks.forEach(createMagicStoneShopItem);
+        timeReductionItems.forEach(createTimeReductionShopItem);
+        timedBoostItems.forEach(createTimedBoostShopItem);
+
+    }
+
+
+
+}
+
+const magicStonePacks = [
+    { name: "🔹 小魔石", amount: 10, price: 100 },
+    { name: "🔷 中魔石", amount: 50, price: 400 },
+    { name: "💎 大魔石", amount: 120, price: 900 },
+    { name: "✨ 特大魔石", amount: 300, price: 2000 }
+];
+
+const timeReductionItems = [
+    {
+        id: "timeSand",
+        name: "⏳ 時の砂",
+        description: "訓練またはデイリー待機を30分短縮",
+        price: 100,
+        reductionMs: 30 * 60 * 1000
+    },
+    {
+        id: "timeHourglass",
+        name: "⌛ 時空の砂時計",
+        description: "訓練またはデイリー待機を3時間短縮",
+        price: 400,
+        reductionMs: 3 * 60 * 60 * 1000
+    },
+    {
+        id: "timeCrystal",
+        name: "🔮 時空結晶",
+        description: "選択した待機時間を即時完了",
+        price: 800,
+        immediate: true
+    }
+];
+
+function createTimedBoostShopItem(itemData){
+
+    const shopList = document.getElementById("shopList");
+    const item = document.createElement("div");
+    item.className = "shopItem";
+    item.innerHTML = `
+        <h3>${itemData.name}</h3>
+        <p>${itemData.description}</p>
+        <p>💎 ${itemData.price}魔石</p>
+        <button type="button" class="timedBoostPurchaseButton" data-price="${itemData.price}">
+            購入
+        </button>
+    `;
+
+    const button = item.querySelector("button");
+    button.disabled = (Number(player.magicStone) || 0) < itemData.price;
+    button.addEventListener("click", () => purchaseTimedBoostItem(itemData, button));
+    shopList.appendChild(item);
+}
+
+let timedBoostPurchaseInProgress = false;
+
+function purchaseTimedBoostItem(itemData, button){
+
+    if(timedBoostPurchaseInProgress){
+        return;
+    }
+
+    const magicStone = Number(player.magicStone) || 0;
+    if(magicStone < itemData.price){
+        log("🔮 魔石が足りません！");
+        playSE("purchase_failure");
+        return;
+    }
+
+    if(!window.confirm(`${itemData.name}\n${itemData.price}魔石で購入しますか？`)){
+        return;
+    }
+
+    timedBoostPurchaseInProgress = true;
+    button.disabled = true;
+
+    try{
+        player.magicStone = magicStone - itemData.price;
+        player.items = player.items || {};
+        player.items[itemData.id] = (Number(player.items[itemData.id]) || 0) + 1;
+
+        updateScreen();
+        const shopMagicStone = document.getElementById("shopMagicStone");
+        if(shopMagicStone){
+            shopMagicStone.textContent = player.magicStone;
+        }
+        autoSave();
+        log(`${itemData.name}を購入しました。所持数：${player.items[itemData.id]}個`);
+        playSE("purchase_success");
+        window.alert(`${itemData.name}を購入しました。所持数：${player.items[itemData.id]}個`);
+    }
+    finally{
+        timedBoostPurchaseInProgress = false;
+        updateTimedBoostPurchaseButtons();
+    }
+}
+
+function updateTimedBoostPurchaseButtons(){
+
+    const magicStone = Number(player.magicStone) || 0;
+    document.querySelectorAll(".timedBoostPurchaseButton").forEach(button => {
+        button.disabled = magicStone < Number(button.dataset.price);
+    });
+}
+
+function createTimeReductionShopItem(itemData){
+
+    const shopList = document.getElementById("shopList");
+    const item = document.createElement("div");
+
+    item.className = "shopItem";
+    item.innerHTML = `
+        <h3>${itemData.name}</h3>
+        <p>${itemData.description}</p>
+        <p>💎 ${itemData.price}魔石</p>
+        <button type="button" class="timeReductionPurchaseButton" data-price="${itemData.price}">
+            購入
+        </button>
+    `;
+
+    const button = item.querySelector("button");
+    button.disabled = (Number(player.magicStone) || 0) < itemData.price;
+    button.addEventListener("click", () => purchaseTimeReductionItem(itemData, button));
+    shopList.appendChild(item);
+}
+
+let timeReductionPurchaseInProgress = false;
+
+function purchaseTimeReductionItem(itemData, button){
+
+    if(timeReductionPurchaseInProgress){
+        return;
+    }
+
+    timeReductionPurchaseInProgress = true;
+    document.querySelectorAll(".timeReductionPurchaseButton").forEach(itemButton => {
+        itemButton.disabled = true;
+    });
+
+    try{
+        const magicStone = Number(player.magicStone) || 0;
+
+        if(magicStone < itemData.price){
+            log("🔮 魔石が足りません！");
+            playSE("purchase_failure");
+            return;
+        }
+
+        player.magicStone = magicStone - itemData.price;
+        player.items = player.items || {};
+        player.items[itemData.id] = (Number(player.items[itemData.id]) || 0) + 1;
+
+        updateScreen();
+        document.getElementById("shopMagicStone").textContent = player.magicStone;
+        autoSave();
+
+        const message = `${itemData.name}を購入しました。所持数：${player.items[itemData.id]}個`;
+        log(`🧪 ${message}`);
+        playSE("purchase_success");
+        window.alert(message);
+    }
+    finally{
+        window.setTimeout(() => {
+            timeReductionPurchaseInProgress = false;
+            updateTimeReductionPurchaseButtons();
+        }, 300);
+    }
+}
+
+function updateTimeReductionPurchaseButtons(){
+
+    const magicStone = Number(player.magicStone) || 0;
+
+    document.querySelectorAll(".timeReductionPurchaseButton").forEach(button => {
+        button.disabled = magicStone < Number(button.dataset.price);
+    });
+}
+
+function formatTimeRemaining(milliseconds){
+
+    const totalMinutes = Math.ceil(milliseconds / 60000);
+    const hours = Math.floor(totalMinutes / 60);
+    const minutes = totalMinutes % 60;
+
+    if(hours > 0){
+        return minutes > 0 ? `${hours}時間${minutes}分` : `${hours}時間`;
+    }
+
+    return `${totalMinutes}分`;
+}
+
+function renderTimeReductionItems(container){
+
+    const ownedItems = timeReductionItems.filter(item =>
+        (Number(player.items?.[item.id]) || 0) > 0
+    );
+
+    if(ownedItems.length === 0){
+        return;
+    }
+
+    const trainingRemaining = getTrainingRecoveryRemainingMs();
+    const dailyRemaining = getDailyDungeonRemainingMs();
+
+    const targetOptions = `
+        <option value="">対象を選択</option>
+        <option value="training" ${trainingRemaining > 0 ? "" : "disabled"}>
+            訓練の回復${trainingRemaining > 0 ? `（残り${formatTimeRemaining(trainingRemaining)}）` : "（待機なし）"}
+        </option>
+        <option value="dailyDungeon" ${dailyRemaining > 0 ? "" : "disabled"}>
+            デイリーダンジョン${dailyRemaining > 0 ? `（残り${formatTimeRemaining(dailyRemaining)}）` : "（待機なし）"}
+        </option>
+    `;
+
+    container.insertAdjacentHTML("beforeend", `
+        <h3>⏱ 時短アイテム</h3>
+        ${ownedItems.map(item => `
+            <div class="timeReductionInventoryItem">
+                <strong>${item.name} ×${player.items[item.id]}</strong>
+                <p>${item.description}</p>
+                <label for="timeReductionTarget-${item.id}">使用対象</label>
+                <select id="timeReductionTarget-${item.id}" class="timeReductionTarget">
+                    ${targetOptions}
+                </select>
+                <button type="button" onclick="useTimeReductionItem('${item.id}', 'timeReductionTarget-${item.id}')">
+                    使用する
+                </button>
+            </div>
+        `).join("")}
+    `);
+}
+
+function applyTrainingTimeReduction(reductionMs, remainingMs){
+
+    if(reductionMs >= remainingMs){
+        for(const type of ["atk", "def", "hp", "mp"]){
+            player.trainingCount[type] = 0;
+        }
+
+        player.trainingLastRecovery = Date.now();
+        return;
+    }
+
+    player.trainingLastRecovery -= reductionMs;
+    recoverTrainingEfficiency();
+}
+
+function useTimeReductionItem(itemId, targetSelectId){
+
+    const itemData = timeReductionItems.find(item => item.id === itemId);
+    const itemCount = Number(player.items?.[itemId]) || 0;
+    const target = document.getElementById(targetSelectId)?.value;
+
+    if(!itemData || itemCount < 1){
+        log("⏱ 使用できる時短アイテムを持っていません。");
+        return;
+    }
+
+    let remainingMs = 0;
+
+    if(target === "training"){
+        remainingMs = getTrainingRecoveryRemainingMs();
+    }
+    else if(target === "dailyDungeon"){
+        remainingMs = getDailyDungeonRemainingMs();
+    }
+    else{
+        log("⏱ 使用対象を選択してください。");
+        return;
+    }
+
+    if(remainingMs <= 0){
+        log("⏱ 対象の待機時間がありません。");
+        return;
+    }
+
+    const reductionMs = itemData.immediate
+        ? remainingMs
+        : Math.min(itemData.reductionMs, remainingMs);
+
+    if(target === "training"){
+        applyTrainingTimeReduction(reductionMs, remainingMs);
+    }
+    else{
+        const now = Date.now();
+        player.dailyDungeonReadyAt = Math.max(
+            now,
+            getDailyDungeonReadyAt(now) - reductionMs
+        );
+    }
+
+    player.items[itemId] = itemCount - 1;
+    updateScreen();
+
+    if(typeof updateInventoryPage === "function"){
+        updateInventoryPage();
+    }
+
+    autoSave();
+    playSE("item_use");
+
+    const targetName = target === "training"
+        ? "訓練"
+        : "デイリーダンジョン";
+    const message = `${itemData.name}を1個使用し、${targetName}の待機時間を短縮しました。`;
+
+    log(`⏱ ${message}`);
+    window.alert(message);
+}
+
+function createMagicStoneShopItem(pack){
+
+    const shopList = document.getElementById("shopList");
+    const item = document.createElement("div");
+
+    item.className = "shopItem";
+    item.innerHTML = `
+        <h3>${pack.name}</h3>
+        <p>魔石 ${pack.amount}個</p>
+        <p>💴 ${pack.price.toLocaleString()}円</p>
+        <p>開発・テスト用購入（実際の決済は発生しません）</p>
+        <button type="button">テスト購入</button>
+    `;
+
+    const button = item.querySelector("button");
+    button.addEventListener("click", () => purchaseMagicStonePack(pack, button));
+    shopList.appendChild(item);
+}
+
+let magicStonePurchaseInProgress = false;
+
+async function purchaseMagicStonePack(pack, button){
+
+    if(magicStonePurchaseInProgress){
+        return;
+    }
+
+    magicStonePurchaseInProgress = true;
+    button.disabled = true;
+    let purchaseCompleted = false;
+
+    try{
+        const confirmed = window.confirm(
+            `${pack.name}\n魔石 ${pack.amount}個 / ${pack.price.toLocaleString()}円\n\n` +
+            "開発・テスト用購入です。実際の決済は発生しません。\n購入しますか？"
+        );
+
+        if(!confirmed){
+            return;
+        }
+
+        const paymentResult = await processMagicStonePayment(pack);
+
+        if(!paymentResult?.success){
+            log("購入を完了できませんでした。");
+            window.alert("購入を完了できませんでした。");
+            return;
+        }
+
+        player.magicStone = (Number(player.magicStone) || 0) + pack.amount;
+        purchaseCompleted = true;
+        updateScreen();
+        autoSave();
+
+        const resultMessage =
+            `テスト購入完了：魔石を${pack.amount}個付与しました。実際の決済は発生していません。`;
+        log(`🔮 ${resultMessage}`);
+        window.alert(resultMessage);
+    }
+    catch(error){
+        console.error("魔石テスト購入に失敗しました。", error);
+        log("購入処理に失敗しました。");
+        window.alert("購入処理に失敗しました。");
+    }
+    finally{
+        if(purchaseCompleted){
+            window.setTimeout(() => {
+                magicStonePurchaseInProgress = false;
+                button.disabled = false;
+            }, 1000);
+        }
+        else{
+            magicStonePurchaseInProgress = false;
+            button.disabled = false;
+        }
+    }
 }
 
 
@@ -2985,6 +3696,7 @@ function buyItem(itemKey, itemName, price, quantity){
             totalPrice.toLocaleString() + " G必要です。"
         );
 
+        playSE("purchase_failure");
         return;
 
     }
@@ -3009,6 +3721,7 @@ function buyItem(itemKey, itemName, price, quantity){
     document.getElementById("shopGold").textContent = player.gold;
 
     autoSave();
+    playSE("purchase_success");
 
 }
 
@@ -3030,6 +3743,7 @@ function buyWeapon(name,price,attack){
     if(player.gold < price){
 
         log("お金が足りません！");
+        playSE("purchase_failure");
         return;
 
     }
@@ -3038,6 +3752,7 @@ function buyWeapon(name,price,attack){
     if(player.inventory.includes(name)){
 
         log("すでに持っています！");
+        playSE("purchase_failure");
         return;
 
     }
@@ -3066,6 +3781,7 @@ function buyWeapon(name,price,attack){
 
 
     log("⚔️ " + name + "を手に入れて装備した！");
+    playSE("purchase_success");
 
 
     updateEquipmentStatus();
@@ -3085,6 +3801,7 @@ function buyArmor(name,price,defense){
     if(player.gold < price){
 
         log("お金が足りません！");
+        playSE("purchase_failure");
         return;
 
     }
@@ -3093,6 +3810,7 @@ function buyArmor(name,price,defense){
     if(player.inventory.includes(name)){
 
         log("すでに持っています！");
+        playSE("purchase_failure");
         return;
 
     }
@@ -3117,10 +3835,17 @@ function buyArmor(name,price,defense){
     player.equipment.armorDef = defense;
 
 
+
+
+
+
+
+
     player.def += defense;
 
 
     log("🛡️ " + name + "を手に入れて装備した！");
+    playSE("purchase_success");
 
 
     updateEquipmentStatus();
@@ -3138,8 +3863,6 @@ function closeEquipment(){
     document.getElementById("equipmentScreen").style.display = "none";
 
 }
-
-
 
 
 function openEquipment(){
@@ -3165,6 +3888,7 @@ function closeEquipment(){
 
 
 console.log("openEquipment:", typeof openEquipment);
+
 
 
 
@@ -3466,6 +4190,8 @@ function updateEquipmentStatus(){
 }
 
 function removeEquipment(){
+    playSE("equip");
+    playSE("equip");
 
     // 武器を外す
     player.atk -= player.equipment.weaponAtk || 0;
@@ -3586,11 +4312,7 @@ function burnDamage(){
 
     const damage = 20;
 
-    enemy.hp -= damage;
-
-    if(enemy.hp < 0){
-        enemy.hp = 0;
-    }
+    applyEnemyDamage(damage);
 
     enemy.burn--;
 
@@ -3688,6 +4410,8 @@ setInterval(function() {
     autoSave();
 }, 30000);
 
+setInterval(updateTimedBoostStatus, 1000);
+
 function openItemMenu(){
 
     if(!inBattle){
@@ -3735,9 +4459,11 @@ window.useItem = function(){
                 }
 
                 log("❤️ ポーションを使った！");
+                playSE("item_use");
 
             }else{
                 log("ポーションがありません！");
+                playSE("purchase_failure");
             }
 
             break;
@@ -3759,9 +4485,11 @@ window.useItem = function(){
                 }
 
                 log("🔵 マナポーションを使った！");
+                playSE("item_use");
 
             }else{
                 log("マナポーションがありません！");
+                playSE("purchase_failure");
             }
 
             break;
@@ -3847,6 +4575,7 @@ function addStatusPoint(type){
 
         player.maxHp += 5;
         player.hp += 5;
+
         player.statusBonus.hp += 5;
 
     }
@@ -3854,6 +4583,7 @@ function addStatusPoint(type){
 
         player.maxMp += 3;
         player.mp += 3;
+
         player.statusBonus.mp += 3;
 
     }
@@ -3880,7 +4610,6 @@ function resetStatusPoints(){
 
         log("⭐ リセットするポイントがありません！");
         return;
-
     }
 
 
@@ -4005,15 +4734,18 @@ function updateInventory(){
 
         for(let material in player.materials){
 
-            if(player.materials[material] > 0){
+            if(
+                player.materials[material] > 0 &&
+                materialExchangeRates?.[material]
+            ){
 
                 materialList.innerHTML += `
                 <div>
                     ${materialData[material] || material}
                     ×${player.materials[material]}
 
-                    <button onclick="exchangeMaterial('${material}')">
-                        🔮 10個→5魔石
+                    <button onclick="exchangeMaterial('${material}', 10)">
+                        🔮 10個→${materialExchangeRates?.[material] || 0}魔石
                     </button>
                 </div>
                 `;
@@ -4073,8 +4805,8 @@ function updateInventory(){
                         ${materialData[material] || material}
                         ×${player.materials[material]}
 
-                        <button onclick="exchangeMaterial('${material}')">
-                            🔮 10個→5魔石
+                        <button onclick="exchangeMaterial('${material}', 10)">
+                            🔮 10個→${materialExchangeRates?.[material] || 0}魔石
                         </button>
                     </div>
                 `;
@@ -4167,6 +4899,7 @@ function updateInventory(){
     equipmentList.innerHTML +=
         `${rarity} ⚔️ ${item} ×${equipmentCounts[item]}<br>`;
 
+
     });
 }}
 
@@ -4181,15 +4914,28 @@ function exchangeMaterial(materialId){
         return;
     }
 
+    if(!materialExchangeRates?.[materialId]){
+        log("✨ レア素材は交換できません。");
+        return;
+    }
+
     const reward =
-        materialExchangeData[materialId] || 1;
+        materialExchangeRates[materialId];
+
+    const materialName =
+        materialData[materialId] || materialId;
 
     player.materials[materialId] -= 10;
 
-    player.magicStone += reward;
+    if(player.materials[materialId] <= 0){
+        delete player.materials[materialId];
+    }
+
+    player.magicStone =
+        (player.magicStone || 0) + reward;
 
     log(
-        `🔮 ${materialData[materialId] || materialId} ×10を交換して、魔石を${reward}個入手！`
+        `🔮 ${materialName} ×10を交換して、魔石を${reward}個入手！`
     );
 
     updateInventory();
@@ -4197,20 +4943,829 @@ function exchangeMaterial(materialId){
     autoSave();
 }
 
-function openMenu(){
+function openMaterialExchange(){
 
+    const modal = document.getElementById("materialExchangeModal");
+
+    if(!modal){
+        return;
+    }
+
+    renderMaterialExchange();
+    modal.style.display = "flex";
+}
+
+function closeMaterialExchange(){
+
+    const modal = document.getElementById("materialExchangeModal");
+
+    if(modal){
+        modal.style.display = "none";
+    }
+}
+
+function renderMaterialExchange(){
+
+    const list = document.getElementById("materialExchangeList");
+
+    if(!list){
+        return;
+    }
+
+    document.getElementById("exchangeMagicStone").textContent =
+        player.magicStone || 0;
+
+    const availableMaterials = Object.entries(player.materials || {})
+        .filter(([materialId, amount]) =>
+            amount > 0 && materialExchangeRates[materialId]
+        );
+
+    if(availableMaterials.length === 0){
+        list.innerHTML = '<p class="materialExchangeNotice">交換できる素材を持っていません</p>';
+        return;
+    }
+
+    list.innerHTML = availableMaterials.map(([materialId, amount]) => `
+        <div class="materialExchangeCard${amount < 10 ? " disabled" : ""}">
+            <div class="materialExchangeName">${materialData[materialId] || materialId}</div>
+            <div class="materialExchangeAmount">所持数：${amount}個</div>
+            <div class="materialExchangeAmount">10個 → ${materialExchangeRates[materialId]}魔石</div>
+            <label for="materialExchangeQuantity-${materialId}">交換回数（1回=10個）</label>
+            <input
+                id="materialExchangeQuantity-${materialId}"
+                class="materialExchangeQuantity"
+                type="number"
+                min="1"
+                max="${Math.floor(amount / 10)}"
+                step="1"
+                value="1"
+                ${amount < 10 ? "disabled" : ""}
+            >
+            <button type="button" onclick="exchangeMaterialFromShop('${materialId}', document.getElementById('materialExchangeQuantity-${materialId}').value)" ${amount < 10 ? "disabled" : ""}>
+                交換する
+            </button>
+        </div>
+    `).join("");
+}
+
+function exchangeMaterialFromShop(materialId, quantity){
+
+    const amount =
+        player.materials?.[materialId] || 0;
+
+    const exchangeCount = Number(quantity);
+
+    if(!Number.isInteger(exchangeCount) || exchangeCount < 1){
+        log("🛠️ 交換回数を正しく入力してください。");
+        return;
+    }
+
+    const requiredMaterials = exchangeCount * 10;
+
+    if(amount < requiredMaterials){
+
+        log(`🛠️ 素材が${requiredMaterials}個必要です！`);
+        return;
+    }
+
+    if(!materialExchangeRates?.[materialId]){
+        log("✨ レア素材は交換できません。");
+        return;
+    }
+
+    const reward =
+        materialExchangeRates[materialId];
+
+    const materialName =
+        materialData[materialId] || materialId;
+
+    player.materials[materialId] -= requiredMaterials;
+
+    if(player.materials[materialId] <= 0){
+        delete player.materials[materialId];
+    }
+
+    player.magicStone =
+        (player.magicStone || 0) + reward * exchangeCount;
+
+    log(
+        `🔮 ${materialName} ×${requiredMaterials}を交換して、魔石を${reward * exchangeCount}個入手！`
+    );
+
+    if(document.getElementById("itemList")){
+        updateInventory();
+    }
+
+    updateScreen();
+    autoSave();
+    renderMaterialExchange();
+}
+
+function openMenu(){
     if(inBattle){
         log("⚔️ 戦闘中はメニューを開けません！");
         return;
     }
 
+    document.getElementById("mainScreen").style.display = "none";
     document.getElementById("menuScreen").style.display = "block";
 }
 
-
 function closeMenu(){
-
     document.getElementById("menuScreen").style.display = "none";
+    document.getElementById("mainScreen").style.display = "block";
+}
+
+function openQuestScreen(){
+
+    if(inBattle){
+        log("⚔️ 戦闘中はクエストを開けません！");
+        return;
+    }
+
+    document.getElementById("mainScreen").style.display = "none";
+    document.getElementById("menuScreen").style.display = "none";
+    document.getElementById("questScreen").style.display = "block";
+    switchQuestTab("quest");
+}
+
+function closeQuestScreen(){
+
+    document.getElementById("questScreen").style.display = "none";
+    document.getElementById("menuScreen").style.display = "none";
+    document.getElementById("mainScreen").style.display = "block";
+}
+
+function switchQuestTab(tab){
+
+    const isQuestTab = tab === "quest";
+    const questScreen = document.getElementById("questScreen");
+    questScreen.classList.toggle("achievementView", !isQuestTab);
+    if(questScreen.style.display !== "none"){
+        questScreen.style.display = isQuestTab ? "block" : "flex";
+    }
+
+    document.getElementById("questTabButton").setAttribute(
+        "aria-selected",
+        String(isQuestTab)
+    );
+    document.getElementById("achievementTabButton").setAttribute(
+        "aria-selected",
+        String(!isQuestTab)
+    );
+    if(isQuestTab){
+        renderDailyQuests();
+    }
+    else{
+        renderAchievements();
+    }
+}
+
+const dailyQuestDefinitions = [
+    { id: "training", title: "訓練の成果", target: 3, rewardGold: 100 },
+    { id: "dungeons", title: "冒険者", target: 3, rewardGold: 150 },
+    { id: "kills", title: "モンスター討伐", target: 10, rewardGold: 200 },
+    { id: "materials", title: "素材収集", target: 10, rewardGold: 100 }
+];
+
+const staticAchievementEquipment = [...new Set(
+    equipmentData
+        .filter(item => !item.crafted && (item.type === "weapon" || item.type === "armor"))
+        .map(item => item.name)
+)];
+
+const achievementDefinitions = [
+    { id: "level-10", title: "冒険の始まり", description: "レベル10に到達する", target: 10, progress: () => player.level, reward: { gold: 100 } },
+    { id: "level-30", title: "熟練者", description: "レベル30に到達する", target: 30, progress: () => player.level, reward: { gold: 500 } },
+    { id: "level-50", title: "英雄", description: "レベル50に到達する", target: 50, progress: () => player.level, reward: { gold: 1500 } },
+    { id: "level-100", title: "伝説の勇者", description: "レベル100に到達する", target: 100, progress: () => player.level, reward: { gold: 5000, magicStone: 10 } },
+    { id: "kill-1", title: "初討伐", description: "敵を初めて倒す", target: 1, progress: () => player.achievements.stats.kills, reward: { gold: 50 } },
+    { id: "kill-100", title: "討伐者", description: "敵を100体倒す", target: 100, progress: () => player.achievements.stats.kills, reward: { gold: 300 } },
+    { id: "kill-500", title: "百戦錬磨", description: "敵を500体倒す", target: 500, progress: () => player.achievements.stats.kills, reward: { gold: 1000, magicStone: 3 } },
+    { id: "kill-1000", title: "大討伐者", description: "敵を1000体倒す", target: 1000, progress: () => player.achievements.stats.kills, reward: { gold: 3000, magicStone: 10 } },
+    { id: "dungeon-1", title: "初踏破", description: "ダンジョンを初めてクリアする", target: 1, progress: () => player.achievements.stats.dungeonClears, reward: { gold: 100 } },
+    { id: "dungeon-10", title: "探索者", description: "ダンジョンを10回クリアする", target: 10, progress: () => player.achievements.stats.dungeonClears, reward: { gold: 500 } },
+    { id: "dungeon-50", title: "熟練の冒険者", description: "ダンジョンを50回クリアする", target: 50, progress: () => player.achievements.stats.dungeonClears, reward: { gold: 1500, magicStone: 3 } },
+    { id: "dungeon-100", title: "ダンジョンの覇者", description: "ダンジョンを100回クリアする", target: 100, progress: () => player.achievements.stats.dungeonClears, reward: { gold: 3000, magicStone: 10 } },
+    { id: "training-1", title: "鍛錬開始", description: "訓練を初めて行う", target: 1, progress: () => Number(player.totalTrainingCount) || 0, reward: { gold: 50 } },
+    { id: "training-100", title: "努力家", description: "訓練を100回行う", target: 100, progress: () => Number(player.totalTrainingCount) || 0, reward: { gold: 500 } },
+    { id: "training-500", title: "鍛錬の達人", description: "訓練を500回行う", target: 500, progress: () => Number(player.totalTrainingCount) || 0, reward: { gold: 2000, magicStone: 5 } },
+    { id: "material-1", title: "素材発見", description: "素材を初めて獲得する", target: 1, progress: () => player.achievements.stats.materialsCollected, reward: { gold: 50 } },
+    { id: "material-100", title: "素材収集家", description: "素材を累計100個獲得する", target: 100, progress: () => player.achievements.stats.materialsCollected, reward: { gold: 300 } },
+    { id: "material-500", title: "素材の目利き", description: "素材を累計500個獲得する", target: 500, progress: () => player.achievements.stats.materialsCollected, reward: { gold: 1000, magicStone: 3 } },
+    { id: "material-1000", title: "素材マスター", description: "素材を累計1000個獲得する", target: 1000, progress: () => player.achievements.stats.materialsCollected, reward: { gold: 3000, magicStone: 10 } },
+    { id: "equipment-1", title: "装備の第一歩", description: "装備を初めて入手する", target: 1, progress: () => getOwnedAchievementEquipment().size, reward: { gold: 100 } },
+    { id: "equipment-10", title: "装備コレクター", description: "装備を10種類入手する", target: 10, progress: () => getOwnedAchievementEquipment().size, reward: { gold: 500, magicStone: 3 } },
+    { id: "equipment-all", title: "武具蒐集家", description: "現在実装されている固定装備をすべて入手する", target: staticAchievementEquipment.length, progress: () => staticAchievementEquipment.filter(name => getOwnedAchievementEquipment().has(name)).length, reward: { gold: 3000, magicStone: 10 } },
+    { id: "boss-1", title: "初めての強敵", description: "ボスを初めて倒す", target: 1, progress: () => Object.values(player.bossDefeated || {}).filter(Boolean).length, reward: { gold: 300 } },
+    { id: "boss-grassland", title: "草原の守護者", description: "草原のボスを倒す", target: 1, progress: () => Number(Boolean(player.bossDefeated?.grassland)), reward: { gold: 300 } },
+    { id: "boss-cave", title: "洞窟の制覇者", description: "洞窟のボスを倒す", target: 1, progress: () => Number(Boolean(player.bossDefeated?.cave)), reward: { gold: 500 } },
+    { id: "boss-volcano", title: "火山の制覇者", description: "火山のボスを倒す", target: 1, progress: () => Number(Boolean(player.bossDefeated?.volcano)), reward: { gold: 800, magicStone: 3 } },
+    { id: "boss-castle", title: "魔王城の制覇者", description: "魔王城のボスを倒す", target: 1, progress: () => Number(Boolean(player.bossDefeated?.castle)), reward: { gold: 1500, magicStone: 5 } },
+    { id: "level-150", title: "伝説を超えて", description: "レベル150に到達する", target: 150, progress: () => player.level, reward: { gold: 8000, magicStone: 15 } },
+    { id: "level-200", title: "頂点に立つ者", description: "レベル200に到達する", target: 200, progress: () => player.level, reward: { gold: 15000, magicStone: 30 } },
+    { id: "kill-2000", title: "千軍万馬", description: "敵を累計2,000体倒す", target: 2000, progress: () => player.achievements.stats.kills, reward: { gold: 6000, magicStone: 15 } },
+    { id: "kill-5000", title: "モンスターの天敵", description: "敵を累計5,000体倒す", target: 5000, progress: () => player.achievements.stats.kills, reward: { gold: 15000, magicStone: 40 } },
+    { id: "dungeon-200", title: "迷宮の常連", description: "ダンジョンを累計200回クリアする", target: 200, progress: () => player.achievements.stats.dungeonClears, reward: { gold: 5000, magicStone: 10 } },
+    { id: "dungeon-500", title: "迷宮の伝説", description: "ダンジョンを累計500回クリアする", target: 500, progress: () => player.achievements.stats.dungeonClears, reward: { gold: 15000, magicStone: 40 } },
+    { id: "training-1000", title: "鍛錬の求道者", description: "訓練を累計1,000回行う", target: 1000, progress: () => Number(player.totalTrainingCount) || 0, reward: { gold: 5000, magicStone: 10 } },
+    { id: "training-2000", title: "鍛錬の極み", description: "訓練を累計2,000回行う", target: 2000, progress: () => Number(player.totalTrainingCount) || 0, reward: { gold: 15000, magicStone: 30 } },
+    { id: "material-2000", title: "素材の探究者", description: "素材を累計2,000個獲得する", target: 2000, progress: () => player.achievements.stats.materialsCollected, reward: { gold: 5000, magicStone: 10 } },
+    { id: "material-5000", title: "大地の収集王", description: "素材を累計5,000個獲得する", target: 5000, progress: () => player.achievements.stats.materialsCollected, reward: { gold: 15000, magicStone: 30 } },
+    { id: "equipment-25", title: "武具の蒐集家", description: "装備を25種類所持する", target: 25, progress: () => getOwnedAchievementEquipment().size, reward: { gold: 1500, magicStone: 10 } },
+    { id: "equipment-50", title: "武具の大蒐集家", description: "装備を50種類所持する", target: 50, progress: () => getOwnedAchievementEquipment().size, reward: { gold: 5000, magicStone: 25 } },
+    { id: "damage-10000", title: "強烈な一撃", description: "累計10,000ダメージを与える", target: 10000, progress: () => player.achievements.stats.totalDamageDealt, reward: { gold: 500 } },
+    { id: "damage-100000", title: "大ダメージ", description: "累計100,000ダメージを与える", target: 100000, progress: () => player.achievements.stats.totalDamageDealt, reward: { gold: 1000, magicStone: 3 } },
+    { id: "damage-1000000", title: "百万の破壊力", description: "累計1,000,000ダメージを与える", target: 1000000, progress: () => player.achievements.stats.totalDamageDealt, reward: { gold: 3000, magicStone: 10 } },
+    { id: "damage-10000000", title: "一千万の破壊力", description: "累計10,000,000ダメージを与える", target: 10000000, progress: () => player.achievements.stats.totalDamageDealt, reward: { gold: 10000, magicStone: 25 } },
+    { id: "max-damage-1000", title: "渾身の一撃", description: "1回の攻撃で1,000ダメージを与える", target: 1000, progress: () => player.achievements.stats.maxHitDamage, reward: { gold: 500 } },
+    { id: "max-damage-5000", title: "必殺の一撃", description: "1回の攻撃で5,000ダメージを与える", target: 5000, progress: () => player.achievements.stats.maxHitDamage, reward: { gold: 1000, magicStone: 3 } },
+    { id: "max-damage-10000", title: "究極の一撃", description: "1回の攻撃で10,000ダメージを与える", target: 10000, progress: () => player.achievements.stats.maxHitDamage, reward: { gold: 3000, magicStone: 10 } },
+    { id: "max-damage-50000", title: "限界を超えた一撃", description: "1回の攻撃で50,000ダメージを与える", target: 50000, progress: () => player.achievements.stats.maxHitDamage, reward: { gold: 10000, magicStone: 25 } }
+];
+
+let dailyQuestNotificationText = "";
+let dailyQuestResetTimer = null;
+
+function getLocalQuestDate(date = new Date()){
+
+    const month = String(date.getMonth() + 1).padStart(2, "0");
+    const day = String(date.getDate()).padStart(2, "0");
+    return `${date.getFullYear()}-${month}-${day}`;
+}
+
+function getOwnedAchievementEquipment(){
+
+    const owned = new Set(Array.isArray(player.inventory) ? player.inventory : []);
+    const equipped = [player.equipment?.weapon, player.equipment?.armor];
+
+    for(const name of equipped){
+        if(name && name !== "なし"){
+            owned.add(name);
+        }
+    }
+
+    return owned;
+}
+
+function getCurrentMaterialTotal(){
+
+    return Object.values(player.materials || {}).reduce((total, count) =>
+        total + Math.max(0, Number(count) || 0),
+    0);
+}
+
+function ensureAchievementState(){
+
+    let changed = false;
+    const defeatedBossCount = Object.values(player.bossDefeated || {})
+        .filter(Boolean).length;
+
+    if(!player.achievements || typeof player.achievements !== "object"){
+        player.achievements = {
+            stats: {
+                kills: defeatedBossCount,
+                dungeonClears: defeatedBossCount,
+                materialsCollected: getCurrentMaterialTotal()
+            },
+            claimed: {}
+        };
+        changed = true;
+    }
+
+    const state = player.achievements;
+    if(!state.stats || typeof state.stats !== "object"){
+        state.stats = {};
+        changed = true;
+    }
+    if(!state.claimed || typeof state.claimed !== "object"){
+        state.claimed = {};
+        changed = true;
+    }
+
+    const defaults = {
+        kills: defeatedBossCount,
+        dungeonClears: defeatedBossCount,
+        materialsCollected: getCurrentMaterialTotal(),
+        totalDamageDealt: 0,
+        maxHitDamage: 0
+    };
+    const continuousStats = new Set(["totalDamageDealt", "maxHitDamage"]);
+    for(const [stat, fallback] of Object.entries(defaults)){
+        if(!Number.isFinite(Number(state.stats[stat])) || Number(state.stats[stat]) < 0){
+            state.stats[stat] = fallback;
+            changed = true;
+        }
+        else{
+            state.stats[stat] = continuousStats.has(stat)
+                ? Number(state.stats[stat])
+                : Math.floor(Number(state.stats[stat]));
+        }
+    }
+
+    for(const definition of achievementDefinitions){
+        if(typeof state.claimed[definition.id] !== "boolean"){
+            state.claimed[definition.id] = false;
+            changed = true;
+        }
+    }
+
+    return changed;
+}
+
+function recordAchievementProgress(stat, amount){
+
+    ensureAchievementState();
+    if(!Object.prototype.hasOwnProperty.call(player.achievements.stats, stat)){
+        return;
+    }
+
+    const increment = Math.max(0, Math.floor(Number(amount) || 0));
+    if(increment === 0){
+        return;
+    }
+
+    player.achievements.stats[stat] += increment;
+    updateQuestNotification();
+
+    if(
+        document.getElementById("achievementTabButton")?.getAttribute("aria-selected") === "true" &&
+        document.getElementById("questScreen")?.style.display === "block"
+    ){
+        renderAchievements();
+    }
+}
+
+function applyEnemyDamage(damage){
+
+    if(!enemy || !Number.isFinite(Number(enemy.hp)) || enemy.hp <= 0){
+        return 0;
+    }
+
+    const requestedDamage = Number(damage);
+    if(!Number.isFinite(requestedDamage) || requestedDamage <= 0){
+        return 0;
+    }
+
+    const actualDamage = Math.min(enemy.hp, requestedDamage);
+    if(actualDamage <= 0){
+        return 0;
+    }
+
+    enemy.hp -= actualDamage;
+    ensureAchievementState();
+    player.achievements.stats.totalDamageDealt += actualDamage;
+    player.achievements.stats.maxHitDamage = Math.max(
+        player.achievements.stats.maxHitDamage,
+        actualDamage
+    );
+    autoSave();
+
+    if(
+        document.getElementById("achievementTabButton")?.getAttribute("aria-selected") === "true" &&
+        document.getElementById("questScreen")?.style.display === "block"
+    ){
+        renderAchievements();
+    }
+
+    return actualDamage;
+}
+
+function getAchievementProgress(definition){
+
+    const rawProgress = Math.max(0, Math.floor(Number(definition.progress()) || 0));
+    const progress = Math.min(definition.target, rawProgress);
+
+    return {
+        progress,
+        target: definition.target,
+        complete: rawProgress >= definition.target
+    };
+}
+
+function getClaimableAchievements(){
+
+    ensureAchievementState();
+
+    return achievementDefinitions.filter(definition =>
+        !player.achievements.claimed[definition.id] &&
+        getAchievementProgress(definition).complete
+    );
+}
+
+function formatAchievementReward(reward){
+
+    const parts = [];
+    if(reward.gold){
+        parts.push(`${reward.gold} Gold`);
+    }
+    if(reward.magicStone){
+        parts.push(`魔石 ${reward.magicStone}個`);
+    }
+    return parts.join(" / ");
+}
+
+function renderAchievements(){
+
+    ensureAchievementState();
+    updateQuestNotification();
+
+    const panel = document.getElementById("questTabPanel");
+    if(!panel){
+        return;
+    }
+
+    const orderedAchievements = achievementDefinitions
+        .map((definition, index) => {
+            const result = getAchievementProgress(definition);
+            const claimed = player.achievements.claimed[definition.id];
+            const group = claimed ? 2 : result.complete ? 0 : 1;
+
+            return {
+                definition,
+                index,
+                result,
+                claimed,
+                group,
+                progressRatio: result.progress / result.target
+            };
+        })
+        .sort((left, right) =>
+            left.group - right.group ||
+            (left.group === 1
+                ? right.progressRatio - left.progressRatio
+                : 0) ||
+            left.index - right.index
+        );
+    const claimableCount = getClaimableAchievements().length;
+
+    panel.innerHTML = `
+        <h3>実績</h3>
+        <div class="achievementActions">
+            <button type="button" onclick="claimAllAchievementRewards()" ${claimableCount === 0 ? "disabled" : ""}>
+                🎁 一括受取
+            </button>
+            <span>受取可能：${claimableCount}件</span>
+        </div>
+        <div id="achievementList" class="dailyQuestList achievementList">
+            ${orderedAchievements.map(({definition, result, claimed}) => {
+                const percent = Math.floor(result.progress / result.target * 100);
+
+                return `
+                    <section class="dailyQuestItem achievementItem" data-achievement-id="${definition.id}">
+                        <div class="dailyQuestHeading">
+                            <strong>${definition.title}</strong>
+                            <span>${result.progress} / ${result.target}</span>
+                        </div>
+                        <p>${definition.description}</p>
+                        <div class="dailyQuestProgress" role="progressbar" aria-label="${definition.title}" aria-valuemin="0" aria-valuemax="${result.target}" aria-valuenow="${result.progress}">
+                            <div class="dailyQuestProgressFill" style="width:${percent}%"></div>
+                        </div>
+                        <p>報酬：${formatAchievementReward(definition.reward)}</p>
+                        ${claimed
+                            ? '<span class="dailyQuestClaimed">受取済み</span>'
+                            : result.complete
+                                ? `<span class="dailyQuestClaimed">達成</span><button type="button" onclick="claimAchievementReward('${definition.id}')">報酬を受け取る</button>`
+                                : '<span>未達成</span>'}
+                    </section>
+                `;
+            }).join("")}
+        </div>
+    `;
+}
+
+function claimAchievementReward(achievementId){
+
+    ensureAchievementState();
+    const definition = achievementDefinitions.find(item => item.id === achievementId);
+    if(!definition){
+        return;
+    }
+
+    const state = player.achievements;
+    if(state.claimed[achievementId] || !getAchievementProgress(definition).complete){
+        return;
+    }
+
+    playSE("reward");
+    state.claimed[achievementId] = true;
+    player.gold = (Number(player.gold) || 0) + (definition.reward.gold || 0);
+    player.magicStone = (Number(player.magicStone) || 0) + (definition.reward.magicStone || 0);
+
+    const rewardText = formatAchievementReward(definition.reward);
+    log(`🏆 実績「${definition.title}」の報酬 ${rewardText} を受け取りました！`);
+    updateScreen();
+    autoSave();
+    renderAchievements();
+}
+
+function claimAllAchievementRewards(){
+    ensureAchievementState();
+    const claimable = getClaimableAchievements();
+
+    if(claimable.length === 0){
+        return;
+    }
+
+    playSE("reward");
+
+    let totalGold = 0;
+    let totalMagicStone = 0;
+
+    for(const definition of claimable){
+        player.achievements.claimed[definition.id] = true;
+        totalGold += definition.reward.gold || 0;
+        totalMagicStone += definition.reward.magicStone || 0;
+    }
+
+    player.gold = (Number(player.gold) || 0) + totalGold;
+    player.magicStone = (Number(player.magicStone) || 0) + totalMagicStone;
+
+    const rewardParts = [];
+    if(totalGold > 0){
+        rewardParts.push(`${totalGold} Gold`);
+    }
+    if(totalMagicStone > 0){
+        rewardParts.push(`魔石 ${totalMagicStone}個`);
+    }
+
+    const message = `実績報酬を${claimable.length}件一括受取：${rewardParts.join(" / ")}`;
+    log(`🎁 ${message}`);
+    updateScreen();
+    autoSave();
+    renderAchievements();
+}
+
+function ensureDailyQuestState(){
+
+    const today = getLocalQuestDate();
+
+    if(!player.dailyQuests || player.dailyQuests.date !== today){
+        const hadPreviousState = Boolean(player.dailyQuests);
+        player.dailyQuests = {
+            date: today,
+            progress: {},
+            claimed: {},
+            completionRewardClaimed: false
+        };
+
+        for(const quest of dailyQuestDefinitions){
+            player.dailyQuests.progress[quest.id] = 0;
+            player.dailyQuests.claimed[quest.id] = false;
+        }
+
+        player.dailyQuests.completionRewardClaimed = false;
+        dailyQuestNotificationText = hadPreviousState
+            ? "日付が変わり、デイリークエストが更新されました。"
+            : "";
+        return true;
+    }
+
+    let changed = false;
+    const state = player.dailyQuests;
+
+    if(!state.progress || typeof state.progress !== "object"){
+        state.progress = {};
+        changed = true;
+    }
+
+    if(!state.claimed || typeof state.claimed !== "object"){
+        state.claimed = {};
+        changed = true;
+    }
+
+    for(const quest of dailyQuestDefinitions){
+        const progress = Number(state.progress[quest.id]);
+        if(!Number.isFinite(progress) || progress < 0){
+            state.progress[quest.id] = 0;
+            changed = true;
+        }
+        else{
+            state.progress[quest.id] = Math.min(
+                quest.target,
+                Math.floor(progress)
+            );
+        }
+
+        if(typeof state.claimed[quest.id] !== "boolean"){
+            state.claimed[quest.id] = false;
+            changed = true;
+        }
+    }
+
+    if(typeof state.completionRewardClaimed !== "boolean"){
+        state.completionRewardClaimed = false;
+        changed = true;
+    }
+
+    return changed;
+}
+
+function scheduleDailyQuestReset(){
+
+    if(dailyQuestResetTimer){
+        window.clearTimeout(dailyQuestResetTimer);
+    }
+
+    const now = new Date();
+    const nextMidnight = new Date(now);
+    nextMidnight.setHours(24, 0, 0, 0);
+
+    dailyQuestResetTimer = window.setTimeout(() => {
+        dailyQuestResetTimer = null;
+        const changed = ensureDailyQuestState();
+
+        if(changed && localStorage.getItem("growthRPG")){
+            autoSave();
+        }
+        updateQuestNotification();
+
+        const questScreen = document.getElementById("questScreen");
+        if(
+            questScreen &&
+            questScreen.style.display === "block" &&
+            document.getElementById("questTabButton")?.getAttribute("aria-selected") === "true"
+        ){
+            renderDailyQuests();
+        }
+
+        scheduleDailyQuestReset();
+    }, Math.max(1000, nextMidnight.getTime() - now.getTime() + 25));
+}
+
+function recordDailyQuestProgress(questId, amount){
+
+    const changed = ensureDailyQuestState();
+    if(changed && localStorage.getItem("growthRPG")){
+        autoSave();
+    }
+
+    const quest = dailyQuestDefinitions.find(item => item.id === questId);
+    if(!quest){
+        return;
+    }
+
+    const added = Math.max(0, Math.floor(Number(amount) || 0));
+    const previous = player.dailyQuests.progress[questId];
+    player.dailyQuests.progress[questId] = Math.min(
+        quest.target,
+        previous + added
+    );
+    if(previous < quest.target && player.dailyQuests.progress[questId] >= quest.target){
+        playSE("quest_complete");
+    }
+    updateQuestNotification();
+
+    const questScreen = document.getElementById("questScreen");
+    if(
+        player.dailyQuests.progress[questId] !== previous &&
+        questScreen?.style.display === "block" &&
+        document.getElementById("questTabButton")?.getAttribute("aria-selected") === "true"
+    ){
+        renderDailyQuests();
+    }
+}
+
+function renderDailyQuests(){
+
+    const changed = ensureDailyQuestState();
+    if(changed && localStorage.getItem("growthRPG")){
+        autoSave();
+    }
+    updateQuestNotification();
+
+    const panel = document.getElementById("questTabPanel");
+    if(!panel){
+        return;
+    }
+
+    const state = player.dailyQuests;
+    const completedCount = dailyQuestDefinitions.filter(quest =>
+        state.progress[quest.id] >= quest.target
+    ).length;
+    const allCompleted = completedCount === dailyQuestDefinitions.length;
+
+    panel.innerHTML = `
+        <h3>デイリークエスト</h3>
+        <p>更新日：${state.date}</p>
+        <p class="dailyQuestNotification" role="status" aria-live="polite">${dailyQuestNotificationText}</p>
+        <div class="dailyQuestList">
+            ${dailyQuestDefinitions.map(quest => {
+                const progress = state.progress[quest.id];
+                const completed = progress >= quest.target;
+                const claimed = state.claimed[quest.id];
+                const percent = Math.floor(progress / quest.target * 100);
+
+                return `
+                    <section class="dailyQuestItem">
+                        <div class="dailyQuestHeading">
+                            <strong>${quest.title}</strong>
+                            <span>${progress} / ${quest.target}</span>
+                        </div>
+                        <div class="dailyQuestProgress" role="progressbar" aria-label="${quest.title}" aria-valuemin="0" aria-valuemax="${quest.target}" aria-valuenow="${progress}">
+                            <div class="dailyQuestProgressFill" style="width:${percent}%"></div>
+                        </div>
+                        <p>報酬：${quest.rewardGold} Gold</p>
+                        ${claimed
+                            ? '<span class="dailyQuestClaimed">受取済み</span>'
+                            : completed
+                                ? `<button type="button" onclick="claimDailyQuestReward('${quest.id}')">報酬を受け取る</button>`
+                                : '<span>進行中</span>'}
+                    </section>
+                `;
+            }).join("")}
+        </div>
+        <section class="dailyQuestCompletion">
+            <strong>全クエスト達成報酬</strong>
+            <span>${completedCount} / ${dailyQuestDefinitions.length}</span>
+            <div class="dailyQuestProgress" role="progressbar" aria-label="全クエスト達成" aria-valuemin="0" aria-valuemax="${dailyQuestDefinitions.length}" aria-valuenow="${completedCount}">
+                <div class="dailyQuestProgressFill" style="width:${Math.floor(completedCount / dailyQuestDefinitions.length * 100)}%"></div>
+            </div>
+            <p>報酬：魔石 5個</p>
+            ${state.completionRewardClaimed
+                ? '<span class="dailyQuestClaimed">受取済み</span>'
+                : allCompleted
+                    ? '<button type="button" onclick="claimDailyQuestCompletionReward()">追加報酬を受け取る</button>'
+                    : '<span>全4クエスト達成で受け取れます</span>'}
+        </section>
+    `;
+}
+
+function claimDailyQuestReward(questId){
+
+    ensureDailyQuestState();
+    updateQuestNotification();
+    const quest = dailyQuestDefinitions.find(item => item.id === questId);
+    if(!quest){
+        return;
+    }
+
+    const state = player.dailyQuests;
+    if(state.claimed[questId] || state.progress[questId] < quest.target){
+        return;
+    }
+
+    state.claimed[questId] = true;
+    playSE("reward");
+    player.gold = (Number(player.gold) || 0) + quest.rewardGold;
+    updateQuestNotification();
+    dailyQuestNotificationText = `${quest.title}を達成し、${quest.rewardGold} Goldを受け取りました。`;
+    updateScreen();
+    autoSave();
+    log(`📋 ${dailyQuestNotificationText}`);
+    renderDailyQuests();
+}
+
+function claimDailyQuestCompletionReward(){
+
+    ensureDailyQuestState();
+    updateQuestNotification();
+    const state = player.dailyQuests;
+    const allCompleted = dailyQuestDefinitions.every(quest =>
+        state.progress[quest.id] >= quest.target
+    );
+
+    if(state.completionRewardClaimed || !allCompleted){
+        return;
+    }
+
+    state.completionRewardClaimed = true;
+    playSE("reward");
+    player.magicStone = (Number(player.magicStone) || 0) + 5;
+    updateQuestNotification();
+    dailyQuestNotificationText = "全クエスト達成報酬として魔石を5個受け取りました。";
+    updateScreen();
+    autoSave();
+    log(`📋 ${dailyQuestNotificationText}`);
+    renderDailyQuests();
+}
+
+function updateQuestNotification(){
+
+    const badge = document.getElementById("questNotificationBadge");
+    if(!badge){
+        return;
+    }
+
+    const state = player.dailyQuests;
+    const currentDay = state?.date === getLocalQuestDate();
+    const hasUnclaimedQuestReward = currentDay &&
+        dailyQuestDefinitions.some(quest =>
+            state.progress?.[quest.id] >= quest.target &&
+            !state.claimed?.[quest.id]
+        );
+    const hasUnclaimedCompletionReward = currentDay &&
+        !state.completionRewardClaimed &&
+        dailyQuestDefinitions.every(quest =>
+            state.progress?.[quest.id] >= quest.target
+        );
+    const hasUnclaimedAchievementReward = getClaimableAchievements().length > 0;
+
+    badge.hidden = !(
+        hasUnclaimedQuestReward ||
+        hasUnclaimedCompletionReward ||
+        hasUnclaimedAchievementReward
+    );
 }
 
 // ====================
@@ -4283,6 +5838,16 @@ const gachaData = {
 
 };
 
+function getGachaItem(rank){
+
+    const items = gachaData[rank];
+    if(!Array.isArray(items) || items.length === 0){
+        return null;
+    }
+
+    return items[Math.floor(Math.random() * items.length)];
+}
+
 
 // ====================
 // 🎰 ガチャ画面
@@ -4316,9 +5881,11 @@ function drawGacha(){
     if((player.magicStone || 0) < 100){
 
         log("🔮 魔石が足りません！");
+        playSE("purchase_failure");
         return;
     }
 
+    playSE("gacha_roll");
     player.magicStone -= 100;
 
     const rank = drawGachaRank();
@@ -4342,27 +5909,16 @@ function drawGacha(){
 }
 
 
-// ====================
-// 🎁 ガチャ景品抽選
-// ====================
-
-function getGachaItem(rank){
-
-    const list = gachaData[rank];
-
-    return list[
-        Math.floor(Math.random() * list.length)
-    ];
-}
-
 function drawGacha10(){
 
     if((player.magicStone || 0) < 900){
 
         log("🔮 魔石が足りません！");
+        playSE("purchase_failure");
         return;
     }
 
+    playSE("gacha_roll");
     player.magicStone -= 900;
 
     let results = [];
@@ -4414,6 +5970,222 @@ function drawGacha10(){
 // 🎵 BGMシステム
 // =========================
 
+const audioSettingsKey = "growthRPGAudioSettings";
+const defaultAudioSettings = {
+    seEnabled: true,
+    seVolume: 0.18,
+    bgmVolume: 0.4
+};
+
+function readAudioSettings(){
+
+    try{
+        const saved = JSON.parse(localStorage.getItem(audioSettingsKey) || "{}");
+        const seVolume = Number(saved.seVolume ?? defaultAudioSettings.seVolume);
+        const bgmVolume = Number(saved.bgmVolume ?? defaultAudioSettings.bgmVolume);
+        return {
+            seEnabled: saved.seEnabled !== false,
+            seVolume: Number.isFinite(seVolume) ? Math.min(1, Math.max(0, seVolume)) : defaultAudioSettings.seVolume,
+            bgmVolume: Number.isFinite(bgmVolume) ? Math.min(1, Math.max(0, bgmVolume)) : defaultAudioSettings.bgmVolume
+        };
+    }
+    catch(error){
+        return {...defaultAudioSettings};
+    }
+}
+
+let audioSettings = readAudioSettings();
+let seHandledCurrentClick = false;
+const seLastPlayedAt = new Map();
+const seAudioVoices = new Map();
+const seActiveVoiceSet = new Set();
+
+const soundEffectCatalog = {
+    ui_click: "ui-click",
+    tab: "tab",
+    purchase_success: "purchase-success",
+    purchase_failure: "purchase-failure",
+    item_use: "item-use",
+    quest_complete: "quest-complete",
+    reward: "reward",
+    attack_swing: "attack-swing",
+    hit: "hit",
+    heavy_attack: "heavy-attack",
+    magic_cast: "magic-cast",
+    enemy_defeat: "enemy-defeat",
+    boss_defeat: "boss-defeat",
+    player_damage: "player-damage",
+    level_up: "level-up",
+    gacha_roll: "gacha-roll",
+    equip: "equip",
+    enhance: "enhance"
+};
+
+function saveAudioSettings(){
+
+    try{
+        localStorage.setItem(audioSettingsKey, JSON.stringify(audioSettings));
+    }
+    catch(error){
+        console.warn("音声設定を保存できませんでした。", error);
+    }
+}
+
+function applyAudioSettings(){
+
+    for(const audio of [townBGM, battleBGM, bossBGM]){
+        if(audio){
+            audio.volume = audioSettings.bgmVolume;
+        }
+    }
+
+    for(const audio of seActiveVoiceSet){
+        audio.volume = audioSettings.seVolume;
+        if(!audioSettings.seEnabled){
+            audio.pause();
+            audio.currentTime = 0;
+            audio.onended = null;
+            audio.onerror = null;
+            seActiveVoiceSet.delete(audio);
+        }
+    }
+
+    const enabled = document.getElementById("seEnabled");
+    const seVolume = document.getElementById("seVolume");
+    const bgmVolume = document.getElementById("bgmVolume");
+    const seValue = document.getElementById("seVolumeValue");
+    const bgmValue = document.getElementById("bgmVolumeValue");
+
+    if(enabled) enabled.checked = audioSettings.seEnabled;
+    if(seVolume) seVolume.value = audioSettings.seVolume;
+    if(bgmVolume) bgmVolume.value = audioSettings.bgmVolume;
+    if(seValue) seValue.textContent = `${Math.round(audioSettings.seVolume * 100)}%`;
+    if(bgmValue) bgmValue.textContent = `${Math.round(audioSettings.bgmVolume * 100)}%`;
+}
+
+function bindAudioSettings(){
+
+    const enabled = document.getElementById("seEnabled");
+    const seVolume = document.getElementById("seVolume");
+    const bgmVolume = document.getElementById("bgmVolume");
+
+    if(!enabled || enabled.dataset.bound){
+        return;
+    }
+
+    enabled.dataset.bound = "true";
+    enabled.addEventListener("change", () => {
+        audioSettings.seEnabled = enabled.checked;
+        saveAudioSettings();
+        applyAudioSettings();
+    });
+
+    seVolume.addEventListener("input", () => {
+        audioSettings.seVolume = Number(seVolume.value);
+        saveAudioSettings();
+        applyAudioSettings();
+    });
+
+    bgmVolume.addEventListener("input", () => {
+        audioSettings.bgmVolume = Number(bgmVolume.value);
+        saveAudioSettings();
+        applyAudioSettings();
+    });
+
+    applyAudioSettings();
+}
+
+function openAudioSettings(){
+
+    const menu = document.getElementById("menuScreen");
+    const settings = document.getElementById("audioSettingsScreen");
+    if(!menu || !settings) return;
+
+    menu.style.display = "none";
+    settings.style.display = "block";
+    bindAudioSettings();
+}
+
+function closeAudioSettings(){
+
+    const menu = document.getElementById("menuScreen");
+    const settings = document.getElementById("audioSettingsScreen");
+    if(!menu || !settings) return;
+
+    settings.style.display = "none";
+    menu.style.display = "block";
+}
+
+function playSE(soundName){
+
+    seHandledCurrentClick = true;
+    Promise.resolve().then(() => {
+        seHandledCurrentClick = false;
+    });
+
+    if(!audioSettings.seEnabled || audioSettings.seVolume <= 0){
+        return;
+    }
+
+    const soundFile = soundEffectCatalog[soundName];
+    if(!soundFile){
+        return;
+    }
+
+    const nowMs = Date.now();
+    if(nowMs - (seLastPlayedAt.get(soundName) || 0) < 70){
+        return;
+    }
+    seLastPlayedAt.set(soundName, nowMs);
+
+    try{
+        let voices = seAudioVoices.get(soundName);
+        if(!voices){
+            voices = [];
+            seAudioVoices.set(soundName, voices);
+        }
+
+        let audio = voices.find(voice => voice.paused || voice.ended);
+        if(!audio && voices.length < 2){
+            audio = new Audio(`audio/se/${soundFile}.wav`);
+            audio.preload = "none";
+            voices.push(audio);
+        }
+        if(!audio || (seActiveVoiceSet.size >= 8 && !seActiveVoiceSet.has(audio))){
+            return;
+        }
+
+        audio.volume = audioSettings.seVolume;
+        audio.currentTime = 0;
+        audio.onended = () => seActiveVoiceSet.delete(audio);
+        audio.onerror = () => seActiveVoiceSet.delete(audio);
+        seActiveVoiceSet.add(audio);
+
+        const playback = audio.play();
+        if(playback && typeof playback.catch === "function"){
+            playback.catch(error => {
+                seActiveVoiceSet.delete(audio);
+                if(error.name !== "NotAllowedError"){
+                    console.warn(`効果音を再生できませんでした: ${soundFile}`, error);
+                }
+            });
+        }
+    }
+    catch(error){
+        console.warn("効果音を再生できませんでした。", error);
+    }
+}
+
+document.addEventListener("click", event => {
+    const target = event.target instanceof Element ? event.target : null;
+    const button = target?.closest("button");
+    if(!button || button.disabled || seHandledCurrentClick) return;
+
+    const isTab = button.matches('[role="tab"], .shopCategories button, .shopTabs button, .questTabs button') ||
+        /showShopCategory|switchQuestTab|selectCraftType/.test(button.getAttribute("onclick") || "");
+    playSE(isTab ? "tab" : "ui_click");
+});
+
 const townBGM = new Audio("audio/bgm/town.mp3");
 
 const battleBGM = new Audio("audio/bgm/battle.mp3");
@@ -4428,6 +6200,8 @@ battleBGM.volume = 0.4;
 
 townBGM.loop = true;
 townBGM.volume = 0.4;
+
+applyAudioSettings();
 
 function playTownBGM(){
 
@@ -4643,6 +6417,12 @@ function equipTitle(title){
 
 function showBattleResult(){
 
+    recordDailyQuestProgress("dungeons", 1);
+    recordDailyQuestProgress("kills", 1);
+    recordAchievementProgress("dungeonClears", 1);
+    recordAchievementProgress("kills", 1);
+    autoSave();
+
     const result =
         document.getElementById("battleResult");
 
@@ -4682,106 +6462,4 @@ function showBattleResult(){
     `;
 
     result.style.display = "block";
-}
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-function testGold(){
-
-    player.gold += 100000;
-    player.magicStone += 100000;
-    player.materials.salamanderFlame = 10;
-    player.materials.giantCore = 10;
-    player.materials.gremlinClaw = 10;
-    player.materials.dragonFang = 10;
-    player.materials.wolfFur = 10;
-
-    updateScreen();
-
-    log("💰 100000Gを追加しました！");
-}
-
-function testForestBoss() {
-
-    if(inBattle){
-        log("すでに戦闘中！");
-        return;
-    }
-
-    currentDungeon = "grassland";
-
-    enemy = {
-        name: "👑 森の王",
-        hp: 600,
-        maxHp: 600,
-        atk: 50,
-        exp: 500,
-        gold: 500,
-        boss: true
-    };
-
-    inBattle = true;
-
-    battleDrops = [];
-    if(enemy.boss){
-    playBossBGM();
-    }else{
-    playBattleBGM();
-    }
-
-    
-    playBattleBGM();
-    player.immortalTraitUsed = false;
-
-    document.getElementById("battle").style.display = "block";
-
-    document.getElementById("enemyName").textContent = enemy.name;
-    document.getElementById("enemyHp").textContent = enemy.hp;
-    document.getElementById("enemyMaxHp").textContent = enemy.maxHp;
-    document.getElementById("enemyHpBar").style.width = "100%";
-
-    log("🧪 テスト：森の王が現れた！");
-}
-function testAllEquipment(){
-
-    equipmentData.forEach(item => {
-
-        if(!player.inventory.includes(item.name)){
-            player.inventory.push(item.name);
-        }
-
-    });
-
-    showEquipment();
-    updateScreen();
-
-    log("🛠️ テスト用に全装備を取得しました！");
-}
-function resetTestData(){
-
-    const confirmReset = confirm(
-        "セーブデータを初期状態に戻します。\n本当にリセットしますか？"
-    );
-
-    if(!confirmReset) return;
-
-    localStorage.removeItem("growthRPG");
-
-    location.reload();
 }

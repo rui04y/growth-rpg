@@ -538,7 +538,7 @@ const craftMaterialData = {
         traits: ["霊魂"]
     },
 
-    demonHorn: {
+    demonBeastHorn: {
         effects: {
             atk: 0.08,
             damageTaken: 0.03
@@ -562,7 +562,15 @@ const craftMaterialData = {
         traits: ["不死", "騎士"]
     },
 
-    demonWing: {
+    demonHorn: {
+        effects: {
+            atk: 0.05,
+            skillDamage: 0.05
+        },
+        traits: ["悪魔", "魔力"]
+    },
+
+    legacyDemonWing: {
         effects: {
             atk: 0.05,
             skillDamage: 0.05
@@ -1460,6 +1468,7 @@ function craftEquipment(){
         name +
         "を鍛造した！"
     );
+    playSE("enhance");
 
 
     log(

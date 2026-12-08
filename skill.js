@@ -36,6 +36,7 @@ function useSkill(type){
         }
 
         player.mp -= mpCost;
+        playSE("heavy_attack");
 
         // 😈 禁忌：最大HPの5%を消費
         if(hasForbiddenTraitCombo()){
@@ -103,7 +104,7 @@ function useSkill(type){
         }
 
 
-        enemy.hp -= Math.floor(damage);
+        applyEnemyDamage(Math.floor(damage));
 
         // 👻 魂喰らい
         if(hasSoulEaterTraitCombo()){
@@ -116,10 +117,6 @@ function useSkill(type){
         );
 
         log("👻 魂喰らい発動！ MP +" + mpHeal);
-        }
-
-        if(enemy.hp < 0){
-            enemy.hp = 0;
         }
 
         log(`⚡ 強撃 Lv.${player.skills.strong.level}！ ${Math.floor(damage)}ダメージ！`);
@@ -140,6 +137,7 @@ function useSkill(type){
         }
 
         player.mp -= mpCost;
+        playSE("magic_cast");
 
         // 😈 禁忌：最大HPの5%を消費
         if(hasForbiddenTraitCombo()){
@@ -216,7 +214,7 @@ function useSkill(type){
 
 
 
-        enemy.hp -= Math.floor(damage);
+        applyEnemyDamage(Math.floor(damage));
 
         // 👻 魂喰らい
         if(hasSoulEaterTraitCombo()){
@@ -229,10 +227,6 @@ function useSkill(type){
         );
 
         log("👻 魂喰らい発動！ MP +" + mpHeal);
-        }
-
-        if(enemy.hp < 0){
-            enemy.hp = 0;
         }
 
         log(`🔥 火球 Lv.${player.skills.fireball.level}！ ${Math.floor(damage)}ダメージ！`);
@@ -262,6 +256,7 @@ function useSkill(type){
         }
 
         player.mp -= mpCost;
+        playSE("magic_cast");
 
         // 😈 禁忌：最大HPの5%を消費
         if(hasForbiddenTraitCombo()){
@@ -317,7 +312,7 @@ function useSkill(type){
         }               
 
 
-        enemy.hp -= Math.floor(damage);
+        applyEnemyDamage(Math.floor(damage));
 
         // 👻 魂喰らい
         if(hasSoulEaterTraitCombo()){
@@ -330,10 +325,6 @@ function useSkill(type){
         );
 
         log("👻 魂喰らい発動！ MP +" + mpHeal);
-        }
-
-        if(enemy.hp < 0){
-            enemy.hp = 0;
         }
 
         log(`💥 大技 Lv.${player.skills.ultimate.level}！ ${Math.floor(damage)}ダメージ！`);
@@ -354,6 +345,7 @@ function useSkill(type){
         }
 
         player.mp -= mpCost;
+        playSE("magic_cast");
 
         // 😈 禁忌：最大HPの5%を消費
         if(hasForbiddenTraitCombo()){
@@ -409,7 +401,7 @@ function useSkill(type){
         }
 
 
-        enemy.hp -= Math.floor(damage);
+        applyEnemyDamage(Math.floor(damage));
 
         // 👻 魂喰らい
         if(hasSoulEaterTraitCombo()){
@@ -422,10 +414,6 @@ function useSkill(type){
         );
 
         log("👻 魂喰らい発動！ MP +" + mpHeal);
-        }
-
-        if(enemy.hp < 0){
-            enemy.hp = 0;
         }
 
         log(`⚡ サンダー Lv.${player.skills.thunder.level}！ ${Math.floor(damage)}ダメージ！`);
@@ -473,7 +461,7 @@ function useSkill(type){
 
         player.comboCount = 0;
 
-        player.exp += enemy.exp;
+        grantEnemyExperience(enemy);
         player.gold += enemy.gold;
 
         enemyDrop(enemy);
@@ -494,6 +482,7 @@ function useSkill(type){
         }
 
         inBattle = false;
+        restoreAfterBattle();
         playTownBGM();
 
         autoSave();

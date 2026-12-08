@@ -147,6 +147,9 @@ function enemyAttack(){
     player.titleNoDamage = false;
 
     player.hp -= damage;
+    if(damage > 0){
+        playSE("player_damage");
+    }
 
     }
 
@@ -197,11 +200,7 @@ function enemyAttack(){
     ){
     const reflectDamage = Math.floor(damage * 0.1);
 
-    enemy.hp -= reflectDamage;
-
-    if(enemy.hp < 0){
-        enemy.hp = 0;
-    }
+    applyEnemyDamage(reflectDamage);
 
     log(
         "🛡️ アイアンメイデン発動！ " +
@@ -237,7 +236,7 @@ function enemyAttack(){
         }
         }
 
-        player.exp += enemy.exp;
+        grantEnemyExperience(enemy);
         player.gold += enemy.gold;
 
         log(enemy.name + " を反射ダメージで倒した！");
@@ -258,6 +257,7 @@ function enemyAttack(){
         }
 
         inBattle = false;
+        restoreAfterBattle();
         playTownBGM();
 
         autoSave();
@@ -279,11 +279,7 @@ function enemyAttack(){
         // 所持金10%減少
         player.gold = Math.floor(player.gold * 0.9);
 
-        // HP全回復
-        player.hp = player.maxHp;
-
-        // MP全回復
-        player.mp = player.maxMp;
+        restoreAfterBattle();
 
         // 戦闘終了
         inBattle = false;
@@ -294,9 +290,7 @@ function enemyAttack(){
 
         document.getElementById("battle").style.display = "none";
 
-        log("💀 力尽きた…。町に戻り、HPが全回復した。（所持金10%減少）");
-
-        updateScreen();
+        log("💀 力尽きた…。町に戻り、HP・MPが全回復した。（所持金10%減少）");
 
         autoSave();
         location.href = "index.html";
@@ -314,11 +308,7 @@ function enemyAttack(){
 
         const burnDamageAmount = 20;
 
-        enemy.hp -= burnDamageAmount;
-
-        if(enemy.hp < 0){
-            enemy.hp = 0;
-        }
+        applyEnemyDamage(burnDamageAmount);
 
         enemy.burn--;
 
@@ -368,7 +358,7 @@ function enemyAttack(){
             }
 
 
-            player.exp += enemy.exp;
+            grantEnemyExperience(enemy);
             player.gold += enemy.gold;
 
             while(player.exp >= player.nextExp){
