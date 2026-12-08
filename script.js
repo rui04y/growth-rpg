@@ -3838,7 +3838,7 @@ function buyArmor(name,price,defense){
 
 
 
-
+   
 
 
     player.def += defense;
@@ -6250,9 +6250,8 @@ function stopTownBGM(){
     townBGM.currentTime = 0;
 
 }
-
 // 🎵 最初のユーザー操作でBGM開始
-document.addEventListener("click", function startBGMOnce(){
+document.addEventListener("pointerdown", function startBGMOnce(){
 
     if(inBattle){
 
@@ -6268,7 +6267,7 @@ document.addEventListener("click", function startBGMOnce(){
 
     }
 
-    document.removeEventListener("click", startBGMOnce);
+    document.removeEventListener("pointerdown", startBGMOnce);
 
 });
 
